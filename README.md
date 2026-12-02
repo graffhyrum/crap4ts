@@ -1,5 +1,7 @@
 # crap4ts
 
+[![CI](https://github.com/graffhyrum/crap4ts/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/graffhyrum/crap4ts/actions/workflows/ci.yml)
+
 CRAP (Change Risk Analysis and Predictions) score calculator for TypeScript and JavaScript codebases. Identifies high-risk functions by combining cyclomatic complexity with test coverage data.
 
 This is a clean-room port of [crap4clj](https://github.com/unclebob/crap4clj) by Robert C. Martin. The original Clojure implementation was studied for its public interface and CRAP algorithm behavior, then re-implemented from scratch in TypeScript without referencing the source code.
