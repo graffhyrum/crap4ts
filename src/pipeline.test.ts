@@ -14,6 +14,7 @@ function makeFs(files: Record<string, string>): FileSystem {
 }
 
 function config(overrides: Partial<Config> = {}): Config {
+  const legacyFiles = overrides.targeting?.legacyFiles ?? overrides.files ?? ["src/a.ts"];
   return {
     coveragePath: path.resolve("cov.json"),
     format: "istanbul",
@@ -26,10 +27,25 @@ function config(overrides: Partial<Config> = {}): Config {
     onlyCrappyDeprecated: false,
     include: "**/*.ts",
     exclude: "**/node_modules/**",
-    files: ["src/a.ts"],
+    files: legacyFiles,
     init: false,
     skipGitignore: true,
     quiet: false,
+    reportJson: false,
+    baselinePath: ".quality/crap4ts-baseline.json",
+    updateBaseline: false,
+    seed: false,
+    targeting: {
+      filesFlags: [],
+      filesFromPaths: [],
+      filesFromPresent: false,
+      filesFromEmpty: false,
+      legacyFiles,
+      legacyPresent: legacyFiles.length > 0,
+      renamesFrom: undefined,
+      renamePairs: [],
+      ...(overrides.targeting ?? {}),
+    },
     ...overrides,
   };
 }
@@ -65,9 +81,9 @@ describe("runPipeline filesystem", () => {
     ).rejects.toThrow(CrapError);
   });
 
-  test("a file present on disk is ignored when the injected filesystem says it is absent", async () => {
+  test("a missing scoped path yields exit 0 with no analyzed files", async () => {
     const code = await runPipeline(config({ files: ["src/pipeline.ts"] }), makeFs({}));
-    expect(code).toBe(2);
+    expect(code).toBe(0);
   });
 
   test("--only-crappy prints the deprecation warning", async () => {
@@ -139,6 +155,28 @@ describe("runPipeline filesystem", () => {
     expect(await names("complexity")).toEqual(["zzz", "aaa"]);
     expect(await names("coverage")).toEqual(["zzz", "aaa"]);
     expect(await names("score")).toEqual(["zzz", "aaa"]);
+  });
+
+  test("default view lists only crappy functions", async () => {
+    const sourcePath = path.resolve("src/a.ts");
+    const covPath = path.resolve("cov.json");
+    const source = "function zzz() { if (x) return 1; return 2; }\nfunction aaa() { return 1; }\n";
+    const logs: string[] = [];
+    const log = console.log;
+    console.log = (message?: unknown) => {
+      logs.push(String(message));
+    };
+    try {
+      await runPipeline(
+        config({ output: "json", showAll: false, threshold: 1 }),
+        makeFs({ [sourcePath]: source, [covPath]: "{}" }),
+      );
+    } finally {
+      console.log = log;
+    }
+    const parsed = JSON.parse(logs.join("\n")) as { functions: Array<{ isCrappy: boolean }> };
+    expect(parsed.functions.length).toBeGreaterThan(0);
+    expect(parsed.functions.every((f) => f.isCrappy)).toBe(true);
   });
 
   test("html output is written to the requested file", async () => {
