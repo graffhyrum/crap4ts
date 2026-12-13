@@ -38,7 +38,7 @@ Split rule for every pattern below: the move must take away at least one counted
 
 ### S1. Extract a decision with its body ("Find Sequences")
 
-- **Source:** Michael Feathers, *Working Effectively with Legacy Code* (2004), Ch. 22 "I Need to Change a Monster Method…", strategy sections "Find Sequences" and "Extract Small Pieces" (named techniques; TOC checked on the publisher's sample PDF, page text not opened). Robert C. Martin, "One Thing: Extract till you Drop" (Object Mentor blog, 11 Sep 2009), and *Clean Code* (2008) Ch. 3 "Functions", sections "Do One Thing" and "One Level of Abstraction per Function".
+- **Source:** Michael Feathers, _Working Effectively with Legacy Code_ (2004), Ch. 22 "I Need to Change a Monster Method…", strategy sections "Find Sequences" and "Extract Small Pieces" (named techniques; TOC checked on the publisher's sample PDF, page text not opened). Robert C. Martin, "One Thing: Extract till you Drop" (Object Mentor blog, 11 Sep 2009), and _Clean Code_ (2008) Ch. 3 "Functions", sections "Do One Thing" and "One Level of Abstraction per Function".
 - **Serves:** split.
 - **Move:** Find an `if` (or loop) together with its body that does one job. Move the condition and the body together into a new function. Leave one call in the scored function. Pass the locals the block reads as parameters; return the value it writes.
 - **Why it lowers CRAP:** The `if` and every `&&`, `||`, `??`, or loop inside the block leave the scored function. Its C drops by that count. C is squared in the formula, so each removed decision matters most when coverage is low.
@@ -70,7 +70,7 @@ function applyCoupon(total: number, coupon: Coupon | undefined): number {
 
 ### S2. Skeletonize: extract conditions and bodies, keep the control structure
 
-- **Source:** Feathers, *WELC* Ch. 22, strategy section "Skeletonize Methods" (named technique; TOC checked, page text not opened).
+- **Source:** Feathers, _WELC_ Ch. 22, strategy section "Skeletonize Methods" (named technique; TOC checked, page text not opened).
 - **Serves:** split.
 - **Move:** Keep the `if` in the scored function. Extract its condition into a predicate. Extract its body into a second function. The scored function then shows only the control structure and calls.
 - **Why it lowers CRAP:** It removes the `&&`, `||`, `??` and nested decisions inside the condition and the body. The `if` itself stays, so the drop is smaller than S1.
@@ -97,7 +97,7 @@ function route(req: Req): Res {
 
 ### S3. Encapsulate a compound condition
 
-- **Source:** Martin, *Clean Code* Ch. 17 "Smells and Heuristics", General heuristic "Encapsulate Conditionals" (heuristic title from the book; not visible in the public TOC, so the page was not checked).
+- **Source:** Martin, _Clean Code_ Ch. 17 "Smells and Heuristics", General heuristic "Encapsulate Conditionals" (heuristic title from the book; not visible in the public TOC, so the page was not checked).
 - **Serves:** split.
 - **Move:** Find an `if` whose condition joins two or more tests with `&&`, `||`, or `??`. Move the whole condition into a function with a name that says the rule. Call it from the `if`.
 - **Why it lowers CRAP:** Each `&&`, `||`, `??` counts as one decision. The `if` stays (+1), but all operators leave the scored function.
@@ -106,7 +106,11 @@ function route(req: Req): Res {
 ```ts
 // before: saveDoc C = 5 (if, ||, &&, ||)
 function saveDoc(user: User, doc: Doc): void {
-  if (user.role === "admin" || (user.role === "owner" && !user.suspended) || user.id === doc.authorId) {
+  if (
+    user.role === "admin" ||
+    (user.role === "owner" && !user.suspended) ||
+    user.id === doc.authorId
+  ) {
     store.put(doc);
   }
 }
@@ -116,7 +120,11 @@ function saveDoc(user: User, doc: Doc): void {
   if (canEdit(user, doc)) store.put(doc);
 }
 function canEdit(user: User, doc: Doc): boolean {
-  return user.role === "admin" || (user.role === "owner" && !user.suspended) || user.id === doc.authorId; // C = 4
+  return (
+    user.role === "admin" ||
+    (user.role === "owner" && !user.suspended) ||
+    user.id === doc.authorId
+  ); // C = 4
 }
 ```
 
@@ -124,7 +132,7 @@ function canEdit(user: User, doc: Doc): boolean {
 
 ### S4. Replace a switch or if-chain with a lookup table
 
-- **Source:** Martin, *Clean Code* Ch. 3, section "Switch Statements". Martin, "The Open Closed Principle" (Clean Coder Blog, 12 May 2014), and "Solid Relevance" (Clean Coder Blog, 18 Oct 2020), where he says a poor abstraction makes `if`/`switch` statements spread through code. *Clean Architecture* (2017) Ch. 8 "OCP: The Open-Closed Principle".
+- **Source:** Martin, _Clean Code_ Ch. 3, section "Switch Statements". Martin, "The Open Closed Principle" (Clean Coder Blog, 12 May 2014), and "Solid Relevance" (Clean Coder Blog, 18 Oct 2020), where he says a poor abstraction makes `if`/`switch` statements spread through code. _Clean Architecture_ (2017) Ch. 8 "OCP: The Open-Closed Principle".
 - **Serves:** split.
 - **Move:** When each `case` (or each `else if`) maps a key to a value or to one call, put the pairs in a `Record<Key, Value>` next to the function. The function does one lookup. When the cases hold real logic, map each key to a handler function.
 - **Why it lowers CRAP:** Each `case` counts as one decision. `default:` does not count. A property lookup counts as zero. A `Record<Union, …>` type keeps compile-time exhaustiveness, which does the same job as the `never` check in the old `default`.
@@ -134,17 +142,27 @@ function canEdit(user: User, doc: Doc): boolean {
 // before: statusLabel C = 5 (4 case)
 function statusLabel(s: Status): string {
   switch (s) {
-    case "open": return "Open";
-    case "closed": return "Closed";
-    case "draft": return "Draft";
-    case "archived": return "Archived";
-    default: { const never: never = s; throw new Error(never); }
+    case "open":
+      return "Open";
+    case "closed":
+      return "Closed";
+    case "draft":
+      return "Draft";
+    case "archived":
+      return "Archived";
+    default: {
+      const never: never = s;
+      throw new Error(never);
+    }
   }
 }
 
 // after: statusLabel C = 1
 const STATUS_LABEL: Record<Status, string> = {
-  open: "Open", closed: "Closed", draft: "Draft", archived: "Archived",
+  open: "Open",
+  closed: "Closed",
+  draft: "Draft",
+  archived: "Archived",
 };
 function statusLabel(s: Status): string {
   return STATUS_LABEL[s];
@@ -181,7 +199,7 @@ function activeEmails(users: User[]): string[] {
 
 ### S6. Extract the try/catch
 
-- **Source:** Martin, *Clean Code* Ch. 3, under "Prefer Exceptions to Returning Error Codes", sub-sections "Extract Try/Catch Blocks" and "Error Handling Is One Thing" (sub-section titles from the book; the public TOC shows only the parent section, so the page was not checked). *Clean Code* Ch. 7 "Error Handling".
+- **Source:** Martin, _Clean Code_ Ch. 3, under "Prefer Exceptions to Returning Error Codes", sub-sections "Extract Try/Catch Blocks" and "Error Handling Is One Thing" (sub-section titles from the book; the public TOC shows only the parent section, so the page was not checked). _Clean Code_ Ch. 7 "Error Handling".
 - **Serves:** split.
 - **Move:** Move the `try` block and its `catch` into a function whose only job is that one risky call and its error mapping. The scored function calls it and continues with the happy path. In this repo, the helper throws a typed `CrapError` subclass (see `AGENTS.md`).
 - **Why it lowers CRAP:** `catch` counts as one decision, plus any `if` inside the catch. `try` and `throw` count as zero, so the helper stays small.
@@ -208,8 +226,11 @@ async function loadConfig(path: string): Promise<Config> {
   return parsed;
 }
 async function readOrThrow(path: string): Promise<string> {
-  try { return await readFile(path, "utf8"); }
-  catch { throw new ConfigError(`cannot read ${path}`); }
+  try {
+    return await readFile(path, "utf8");
+  } catch {
+    throw new ConfigError(`cannot read ${path}`);
+  }
 }
 ```
 
@@ -217,7 +238,7 @@ async function readOrThrow(path: string): Promise<string> {
 
 ### S7. Define the special case out of existence
 
-- **Source:** John Ousterhout, *A Philosophy of Software Design* (2018; 2nd ed. 2021), Ch. 10 "Define Errors Out Of Existence", sections "Design special cases out of existence" and "Example: Java substring method" (chapter and section names checked in a library TOC scan; book text not opened). Pocock cites this book for deep modules (see S8), not for this chapter.
+- **Source:** John Ousterhout, _A Philosophy of Software Design_ (2018; 2nd ed. 2021), Ch. 10 "Define Errors Out Of Existence", sections "Design special cases out of existence" and "Example: Java substring method" (chapter and section names checked in a library TOC scan; book text not opened). Pocock cites this book for deep modules (see S8), not for this chapter.
 - **Serves:** split.
 - **Move:** Look for guard `if`s that handle edge values (negative index, empty input, out-of-range end). Check if a built-in already gives the right result for those values (`slice` clamps its bounds; `Math.max` and `Math.min` bound a number). If yes, delete the guards and let the general path handle them.
 - **Why it lowers CRAP:** Each deleted guard is one `if` fewer. No new function is created, so no new score appears.
@@ -243,7 +264,7 @@ function page<T>(items: T[], start: number, size: number): T[] {
 
 ### S8. Hide a decision behind a small interface (deep-module extraction)
 
-- **Source:** Matt Pocock, "How To Make Codebases AI Agents Love", AI Hero, https://www.aihero.dev/how-to-make-codebases-ai-agents-love. He defines deep modules as a lot of implementation behind a simple interface, and he credits the idea to Ousterhout's book. John Ousterhout, *A Philosophy of Software Design*, Ch. 4 "Modules Should Be Deep" (sections "Deep modules", "Shallow modules", "Classitis") and Ch. 8 "Pull Complexity Downwards". Martin, "The Single Responsibility Principle" (Clean Coder Blog, 8 May 2014), which quotes Parnas: each module hides a design decision.
+- **Source:** Matt Pocock, "How To Make Codebases AI Agents Love", AI Hero, https://www.aihero.dev/how-to-make-codebases-ai-agents-love. He defines deep modules as a lot of implementation behind a simple interface, and he credits the idea to Ousterhout's book. John Ousterhout, _A Philosophy of Software Design_, Ch. 4 "Modules Should Be Deep" (sections "Deep modules", "Shallow modules", "Classitis") and Ch. 8 "Pull Complexity Downwards". Martin, "The Single Responsibility Principle" (Clean Coder Blog, 8 May 2014), which quotes Parnas: each module hides a design decision.
 - **Serves:** split.
 - **Move:** When several decisions answer one question (which format? which runner? which rate?), move all of them into one function with a narrow signature. The scored function asks the question once and uses the answer. Pick the question so that the caller does not need to know any of the cases.
 - **Why it lowers CRAP:** All decisions that answer the question leave the scored function in one edit. A deep module helps CRAP **only because the decision moves**. The interface alone removes nothing.
@@ -254,7 +275,8 @@ function page<T>(items: T[], start: number, size: number): T[] {
 function loadCoverage(path: string, text: string): FileCoverage[] {
   if (path.endsWith(".info") || text.startsWith("TN:")) return parseLcov(text);
   if (text.includes('"statementMap"')) return parseIstanbul(text);
-  if (text.includes('"functions"') && text.includes('"ranges"')) return parseV8(text);
+  if (text.includes('"functions"') && text.includes('"ranges"'))
+    return parseV8(text);
   throw new CoverageFormatError(path);
 }
 
@@ -270,7 +292,7 @@ function loadCoverage(path: string, text: string): FileCoverage[] {
 
 ### S9. Sprout Method (and Sprout Class)
 
-- **Source:** Feathers, *WELC* Ch. 6 "I Don't Have Much Time and I Have to Change It", sections "Sprout Method" (p. 59) and "Sprout Class" (p. 63) (named techniques; TOC with page numbers checked on the publisher's sample PDF, page text not opened).
+- **Source:** Feathers, _WELC_ Ch. 6 "I Don't Have Much Time and I Have to Change It", sections "Sprout Method" (p. 59) and "Sprout Class" (p. 63) (named techniques; TOC with page numbers checked on the publisher's sample PDF, page text not opened).
 - **Serves:** split. It edits production code, so it is never a `test` move.
 - **Move:** Use it when the gate fails because of a change you are making, and that change adds a branch to an existing function. Write the new logic in a new function. Put only one call to it in the old function. Use Sprout Class only when the new logic needs state or dependencies that a plain function cannot receive as parameters.
 - **Why it lowers CRAP:** It does not lower the old count. It stops the count from going up: the new decisions go to the new function, which starts small and can be tested alone.
@@ -297,7 +319,7 @@ function applyMemberDiscount(o: Order, cost: number): number {
 
 ### S10. Break Out Method Object (closure first)
 
-- **Source:** Feathers, *WELC* Ch. 22, manual refactoring section with "Break Out Method Object" (p. 304), and Ch. 25 "Dependency-Breaking Techniques", "Break Out Method Object" (p. 330) (named technique; TOC and index checked on the publisher's sample PDF, page text not opened). The closure form is this note's TypeScript mapping. It works because crap4ts scores nested functions separately.
+- **Source:** Feathers, _WELC_ Ch. 22, manual refactoring section with "Break Out Method Object" (p. 304), and Ch. 25 "Dependency-Breaking Techniques", "Break Out Method Object" (p. 330) (named technique; TOC and index checked on the publisher's sample PDF, page text not opened). The closure form is this note's TypeScript mapping. It works because crap4ts scores nested functions separately.
 - **Serves:** split.
 - **Move:** Use it when S1 would need many parameters because the blocks share several mutable locals. In TypeScript, first keep the locals in the scored function and extract nested arrow functions that close over them. Move to a class with a `run()` method only if the nested helpers also need to be called from outside.
 - **Why it lowers CRAP:** Nested functions are not counted in the parent, and their lines are removed from the parent's coverage. The edit also stays inside the function's span, which fits the `split.md` scope rule.
@@ -306,9 +328,14 @@ function applyMemberDiscount(o: Order, cost: number): number {
 ```ts
 // before: summarize C = 5 (for, if, if, ?:)
 function summarize(rows: Row[]): Summary {
-  let sum = 0, max = -Infinity, bad = 0;
+  let sum = 0,
+    max = -Infinity,
+    bad = 0;
   for (const r of rows) {
-    if (!Number.isFinite(r.v)) { bad++; continue; }
+    if (!Number.isFinite(r.v)) {
+      bad++;
+      continue;
+    }
     sum += r.v;
     if (r.v > max) max = r.v;
   }
@@ -318,9 +345,14 @@ function summarize(rows: Row[]): Summary {
 
 // after: summarize C = 3 (for, ?:); take C = 3, scored on its own
 function summarize(rows: Row[]): Summary {
-  let sum = 0, max = -Infinity, bad = 0;
+  let sum = 0,
+    max = -Infinity,
+    bad = 0;
   const take = (v: number): void => {
-    if (!Number.isFinite(v)) { bad++; return; }
+    if (!Number.isFinite(v)) {
+      bad++;
+      return;
+    }
     sum += v;
     if (v > max) max = v;
   };
@@ -362,18 +394,18 @@ These patterns run more lines of the named span from a test file. None of them e
 
 Coverage need grows with C. At the default threshold, one covered line clears C = 5, but a C = 20 function needs about 71% of its lines covered. Values for the reference-file author (the agent reruns the gate and does not use this table):
 
-| C | coverage needed to score below 30 |
-|---|---|
-| 5 | above 0% |
-| 10 | above ~42% |
-| 15 | above ~60% |
-| 20 | above ~71% |
-| 25 | above 80% |
-| 29 | above ~89% |
+| C   | coverage needed to score below 30 |
+| --- | --------------------------------- |
+| 5   | above 0%                          |
+| 10  | above ~42%                        |
+| 15  | above ~60%                        |
+| 20  | above ~71%                        |
+| 25  | above 80%                         |
+| 29  | above ~89%                        |
 
 ### T1. Characterization test
 
-- **Source:** Feathers, *WELC* Ch. 13 "I Need to Make a Change, but I Don't Know What Tests to Write", sections "Characterization Tests" (p. 186) and "A Heuristic for Writing Characterization Tests" (p. 195) (named technique; TOC checked, page text not opened). The steps below are summarized from the book's method as restated in Alberto Savoia, "Working Effectively With Characterization Tests" (Artima, 9 Mar 2007). Savoia is secondary here; he credits Feathers for the term.
+- **Source:** Feathers, _WELC_ Ch. 13 "I Need to Make a Change, but I Don't Know What Tests to Write", sections "Characterization Tests" (p. 186) and "A Heuristic for Writing Characterization Tests" (p. 195) (named technique; TOC checked, page text not opened). The steps below are summarized from the book's method as restated in Alberto Savoia, "Working Effectively With Characterization Tests" (Artima, 9 Mar 2007). Savoia is secondary here; he credits Feathers for the term.
 - **Serves:** test.
 - **Move:** Call the named function from a test with a plausible input. Write an assertion you expect to fail. Run it, read the actual value, and put that value in the assertion. Repeat with inputs that enter other branches. The test records what the code does now, not what it should do.
 - **Why it lowers CRAP:** Each call runs lines of the span. cov goes up and C stays the same. You do not need to know the correct behavior to raise coverage.
@@ -400,7 +432,7 @@ test("tierFor: current behavior", () => {
 
 ### T2. Targeted test for the uncovered branch
 
-- **Source:** Feathers, *WELC* Ch. 13, section "Targeted Testing" (p. 190) (named technique; TOC checked, page text not opened).
+- **Source:** Feathers, _WELC_ Ch. 13, section "Targeted Testing" (p. 190) (named technique; TOC checked, page text not opened).
 - **Serves:** test.
 - **Move:** Read the lines from `action.startLine` to `action.endLine`. Find the condition that guards the lines that no test runs. Choose an input that makes that condition true. Write one test with that input.
 - **Why it lowers CRAP:** Covered lines already count. Only lines that no test runs now can raise cov. This picks them on purpose.
@@ -425,7 +457,7 @@ test("backoff caps at capMs", () => {
 
 ### T3. Use an existing object seam (parameter or default parameter)
 
-- **Source:** Feathers, "Testing Effectively With Legacy Code", excerpt of *WELC* Ch. 4 "The Seam Model", InformIT, 21 Jan 2005, https://www.informit.com/articles/article.aspx?p=359417 (publisher-hosted chapter). He defines a seam as a place where behavior can change without an edit at that place, and he prefers object seams to link and preprocessing seams. Repo standard: `AGENTS.md` and `makeFs()` in `src/detect/runners/bun.test.ts`.
+- **Source:** Feathers, "Testing Effectively With Legacy Code", excerpt of _WELC_ Ch. 4 "The Seam Model", InformIT, 21 Jan 2005, https://www.informit.com/articles/article.aspx?p=359417 (publisher-hosted chapter). He defines a seam as a place where behavior can change without an edit at that place, and he prefers object seams to link and preprocessing seams. Repo standard: `AGENTS.md` and `makeFs()` in `src/detect/runners/bun.test.ts`.
 - **Serves:** test.
 - **Move:** Check whether the named function already takes its dependency as a parameter, often with a default such as `fs: FileSystem = bunFileSystem`. If yes, pass a fake from the test. The test call is the enabling point. The function code does not change.
 - **Why it lowers CRAP:** The fake lets the test reach branches that depend on I/O results (file present, file missing, bad text). Those lines become covered.
@@ -433,7 +465,10 @@ test("backoff caps at capMs", () => {
 
 ```ts
 // src/detect/runner.ts (unchanged)
-export async function detectRunner(root: string, fs: FileSystem = bunFileSystem): Promise<string | null> {
+export async function detectRunner(
+  root: string,
+  fs: FileSystem = bunFileSystem,
+): Promise<string | null> {
   if (await fs.exists(`${root}/bunfig.toml`)) return "bun";
   if (await fs.exists(`${root}/vitest.config.ts`)) return "vitest";
   return null;
@@ -445,7 +480,9 @@ const makeFs = (files: string[]): FileSystem => ({
   readText: async () => null,
 });
 test("detects vitest", async () => {
-  expect(await detectRunner("/r", makeFs(["/r/vitest.config.ts"]))).toBe("vitest");
+  expect(await detectRunner("/r", makeFs(["/r/vitest.config.ts"]))).toBe(
+    "vitest",
+  );
 });
 ```
 
@@ -453,7 +490,7 @@ test("detects vitest", async () => {
 
 ### T4. Use a module (link) seam
 
-- **Source:** Feathers, *WELC* Ch. 4, "Seam Types": link seams, and his advice to keep them for cases with no better option (InformIT excerpt above). Bun docs, "Mocks", section "Module Mocks with mock.module()", https://bun.sh/docs/test/mocks. The JS-module-as-link-seam mapping is this note's own.
+- **Source:** Feathers, _WELC_ Ch. 4, "Seam Types": link seams, and his advice to keep them for cases with no better option (InformIT excerpt above). Bun docs, "Mocks", section "Module Mocks with mock.module()", https://bun.sh/docs/test/mocks. The JS-module-as-link-seam mapping is this note's own.
 - **Serves:** test.
 - **Move:** When the named function calls an imported function that blocks the branch (clock, network, file system) and has no parameter seam, replace that import in the test with `mock.module()`. Bun updates live bindings even after the module is imported. Then call the named function.
 - **Why it lowers CRAP:** The real function body runs with a controlled input. The branch that depends on the mocked value becomes covered.
@@ -471,7 +508,9 @@ import { expect, mock, test } from "bun:test";
 import { stampFor } from "./stamp";
 
 test("stampFor afternoon", () => {
-  mock.module("./clock", () => ({ now: () => new Date("2026-01-01T15:00:00Z") }));
+  mock.module("./clock", () => ({
+    now: () => new Date("2026-01-01T15:00:00Z"),
+  }));
   expect(stampFor("a")).toBe("a-pm");
 });
 ```
@@ -480,7 +519,7 @@ test("stampFor afternoon", () => {
 
 ### T5. Reach the function through its caller (interception point)
 
-- **Source:** Feathers, *WELC* Ch. 12 "I Need to Make Many Changes in One Area…", sections "Interception Points" (p. 174) and "Judging Design with Pinch Points" (p. 182) (named techniques; TOC checked, page text not opened). The nested-callback detail comes from `src/mapping/match.ts`.
+- **Source:** Feathers, _WELC_ Ch. 12 "I Need to Make Many Changes in One Area…", sections "Interception Points" (p. 174) and "Judging Design with Pinch Points" (p. 182) (named techniques; TOC checked, page text not opened). The nested-callback detail comes from `src/mapping/match.ts`.
 - **Serves:** test.
 - **Move:** If the named function is not exported, or it is an arrow callback inside another function, do not export it. Call the nearest exported function whose path runs through the span. Choose inputs that make the caller actually call it: a non-empty array for a `.map` callback, a matching key for a handler table.
 - **Why it lowers CRAP:** Coverage is per line, not per test target. Any test that runs the span's lines raises its cov, even if the test calls a different function.
@@ -506,16 +545,16 @@ test("renderReport flags a crappy row", () => {
 
 ### Feathers techniques and the triage action they belong to
 
-| Technique (WELC chapter) | Edits production code? | Action |
-|---|---|---|
-| Characterization Tests, Targeted Testing (Ch. 13) | No | test |
-| Existing object seam, link seam (Ch. 4) | No, if the seam already exists | test |
-| Interception Points, Pinch Points (Ch. 12) | No | test |
-| Sprout Method, Sprout Class (Ch. 6) | Yes | split (S9) |
-| Find Sequences, Skeletonize, Extract Small Pieces (Ch. 22) | Yes | split (S1, S2) |
-| Break Out Method Object (Ch. 22, 25) | Yes | split (S10) |
-| Wrap Method, Wrap Class (Ch. 6) | Yes | neither on its own (N3) |
-| Parameterize Method, Extract and Override Call, Subclass and Override Method (Ch. 25) | Yes | not test; adds a seam, removes no decision (N2) |
+| Technique (WELC chapter)                                                              | Edits production code?         | Action                                          |
+| ------------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------- |
+| Characterization Tests, Targeted Testing (Ch. 13)                                     | No                             | test                                            |
+| Existing object seam, link seam (Ch. 4)                                               | No, if the seam already exists | test                                            |
+| Interception Points, Pinch Points (Ch. 12)                                            | No                             | test                                            |
+| Sprout Method, Sprout Class (Ch. 6)                                                   | Yes                            | split (S9)                                      |
+| Find Sequences, Skeletonize, Extract Small Pieces (Ch. 22)                            | Yes                            | split (S1, S2)                                  |
+| Break Out Method Object (Ch. 22, 25)                                                  | Yes                            | split (S10)                                     |
+| Wrap Method, Wrap Class (Ch. 6)                                                       | Yes                            | neither on its own (N3)                         |
+| Parameterize Method, Extract and Override Call, Subclass and Override Method (Ch. 25) | Yes                            | not test; adds a seam, removes no decision (N2) |
 
 ---
 
@@ -529,26 +568,29 @@ test("renderReport flags a crappy row", () => {
 
 ### N2. Add a seam or an interface to the function
 
-- **Source:** Feathers, *WELC* Ch. 25 (Parameterize Method, Extract and Override Call, Extract Interface). Martin, *Clean Architecture* Ch. 11 "DIP".
+- **Source:** Feathers, _WELC_ Ch. 25 (Parameterize Method, Extract and Override Call, Extract Interface). Martin, _Clean Architecture_ Ch. 11 "DIP".
 - **Why no change:** These moves make the function easier to test later. They remove no decision, so C stays the same under `split`. Under `test` they are production edits, which `test.md` forbids.
 - **Do instead:** Under `split`, pick S1 to S10. Under `test`, use an existing seam (T3, T4) or a caller (T5).
 
 ### N3. Wrap Method on the existing body
 
-- **Source:** Feathers, *WELC* Ch. 6, "Wrap Method" (p. 67), "Wrap Class" (p. 71).
+- **Source:** Feathers, _WELC_ Ch. 6, "Wrap Method" (p. 67), "Wrap Class" (p. 71).
 - **Why no change:** Wrap renames the old body and adds a new function with the old name that calls it. The decisions move to the renamed function, so its score equals the old score. The gate then names the renamed function.
 - **Example:**
 
 ```ts
 // the old body, C = 12, now named payInner, still scores the same
-function pay(e: Employee): Money { logPayment(e); return payInner(e); } // C = 1
+function pay(e: Employee): Money {
+  logPayment(e);
+  return payInner(e);
+} // C = 1
 ```
 
 - **Do instead:** Use Wrap only to keep a new concern out of a function (like S9). It does not fix existing complexity.
 
 ### N4. Rename, comment, reformat, or split lines
 
-- **Source:** Martin, *Clean Code* Ch. 2 "Meaningful Names", Ch. 4 "Comments", Ch. 5 "Formatting". These give real value for readers; they have zero effect on the score.
+- **Source:** Martin, _Clean Code_ Ch. 2 "Meaningful Names", Ch. 4 "Comments", Ch. 5 "Formatting". These give real value for readers; they have zero effect on the score.
 - **Why no change:** C comes from AST node kinds, not names or lines. cov is a ratio of covered to total statements, and a line split does not change which statements run. A rename can make the tool name a new function with the same score.
 
 ### N5. Extract a helper that takes no decision
@@ -593,25 +635,25 @@ const formatDate = (d: Date): string => d.toISOString().slice(0, 10);
 
 Verification key: **read** = I read the page. **TOC** = I checked the chapter or section name in a publisher or library table of contents, but not the page text. **named** = technique name from the book, not visible in any public TOC I could reach.
 
-| Source | Used for | Status |
-|---|---|---|
-| Matt Pocock, "How To Make Codebases AI Agents Love", AI Hero, https://www.aihero.dev/how-to-make-codebases-ai-agents-love | Deep modules, seams, tests at the interface (S8, N1) | read |
-| Matt Pocock, `mattpocock/skills` README, https://github.com/mattpocock/skills | Pocock quotes Ousterhout on deep modules | read (search extract) |
-| John Ousterhout, *A Philosophy of Software Design* (Yaknyam Press, 2018; 2nd ed. 2021), Ch. 4, 7, 8, 10 | S7, S8, N1, N5 | TOC (library scan, dandelon.com); book not opened |
-| Robert C. Martin, "The Single Responsibility Principle", Clean Coder Blog, 8 May 2014, https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html | S8 | read |
-| Robert C. Martin, "The Open Closed Principle", Clean Coder Blog, 12 May 2014, https://blog.cleancoder.com/uncle-bob/2014/05/12/TheOpenClosedPrinciple.html | S4 | read |
-| Robert C. Martin, "Solid Relevance", Clean Coder Blog, 18 Oct 2020, https://blog.cleancoder.com/uncle-bob/2020/10/18/Solid-Relevance.html | S4 (`if`/`switch` spread) | read |
-| Robert C. Martin, "The Principles of OOD", http://butunclebob.com/ArticleS.UncleBob.PrinciplesOfOod | SOLID list | read |
-| Robert C. Martin, "One Thing: Extract till you Drop", Object Mentor blog, 11 Sep 2009, http://blog.objectmentor.com/articles/category/clean-code/page/2 | S1 | read (category page; post permalink not checked) |
-| Robert C. Martin, *Clean Code* (Prentice Hall, 2008), Ch. 2, 3, 4, 5, 7 | S1, S4, S6, N4 | TOC (InformIT) |
-| *Clean Code* Ch. 3 sub-sections "Extract Try/Catch Blocks", "Error Handling Is One Thing"; Ch. 17 heuristic "Encapsulate Conditionals" | S3, S6 | named; not checked |
-| Robert C. Martin, *Clean Architecture* (Prentice Hall, 2017), Ch. 8 OCP, Ch. 11 DIP | S4, N2 | TOC (InformIT) |
-| Michael Feathers, *Working Effectively with Legacy Code* (Prentice Hall, 2004), Ch. 6, 10, 12, 13, 22, 25 | All T patterns; S1, S2, S9, S10; N2, N3 | TOC and index with page numbers (publisher sample PDF, https://ptgmedia.pearsoncmg.com/images/9780131177055/samplepages/0131177052.pdf; chapter list on InformIT) |
-| Michael Feathers, "Testing Effectively With Legacy Code" (WELC Ch. 4 excerpt), InformIT, 21 Jan 2005, https://www.informit.com/articles/article.aspx?p=359417 | Seam definition, seam types, object seams preferred (T3, T4) | read (search extract of the publisher page) |
-| Alberto Savoia, "Working Effectively With Characterization Tests", Artima, 9 Mar 2007, https://www.artima.com/weblogs/viewpost.jsp?thread=198296 | Steps of the characterization method (T1) | read; **secondary** for Feathers' steps, used because the book page was not opened |
-| Alberto Savoia, "Pardon My French, But This Code Is C.R.A.P. (2)", Artima, 19 Jul 2007, https://www.artima.com/weblogs/viewpost.jsp?thread=210575 | Origin of the CRAP formula (Savoia and Bob Evans) | read (search extract) |
-| Martin Fowler, "Replace Loop with Pipeline", https://refactoring.com/catalog/replaceLoopWithPipeline.html | S5 | read |
-| Bun docs, "Mocks", https://bun.sh/docs/test/mocks | T4 (`mock.module`, live bindings, restore does not reset) | read |
-| crap4ts source: `src/crap/score.ts`, `src/complexity/nodes.ts`, `src/complexity/visitor.ts`, `src/mapping/match.ts`, `src/cli.ts` | What is counted; coverage per function; default threshold | read |
+| Source                                                                                                                                                                    | Used for                                                     | Status                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Matt Pocock, "How To Make Codebases AI Agents Love", AI Hero, https://www.aihero.dev/how-to-make-codebases-ai-agents-love                                                 | Deep modules, seams, tests at the interface (S8, N1)         | read                                                                                                                                                              |
+| Matt Pocock, `mattpocock/skills` README, https://github.com/mattpocock/skills                                                                                             | Pocock quotes Ousterhout on deep modules                     | read (search extract)                                                                                                                                             |
+| John Ousterhout, _A Philosophy of Software Design_ (Yaknyam Press, 2018; 2nd ed. 2021), Ch. 4, 7, 8, 10                                                                   | S7, S8, N1, N5                                               | TOC (library scan, dandelon.com); book not opened                                                                                                                 |
+| Robert C. Martin, "The Single Responsibility Principle", Clean Coder Blog, 8 May 2014, https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html | S8                                                           | read                                                                                                                                                              |
+| Robert C. Martin, "The Open Closed Principle", Clean Coder Blog, 12 May 2014, https://blog.cleancoder.com/uncle-bob/2014/05/12/TheOpenClosedPrinciple.html                | S4                                                           | read                                                                                                                                                              |
+| Robert C. Martin, "Solid Relevance", Clean Coder Blog, 18 Oct 2020, https://blog.cleancoder.com/uncle-bob/2020/10/18/Solid-Relevance.html                                 | S4 (`if`/`switch` spread)                                    | read                                                                                                                                                              |
+| Robert C. Martin, "The Principles of OOD", http://butunclebob.com/ArticleS.UncleBob.PrinciplesOfOod                                                                       | SOLID list                                                   | read                                                                                                                                                              |
+| Robert C. Martin, "One Thing: Extract till you Drop", Object Mentor blog, 11 Sep 2009, http://blog.objectmentor.com/articles/category/clean-code/page/2                   | S1                                                           | read (category page; post permalink not checked)                                                                                                                  |
+| Robert C. Martin, _Clean Code_ (Prentice Hall, 2008), Ch. 2, 3, 4, 5, 7                                                                                                   | S1, S4, S6, N4                                               | TOC (InformIT)                                                                                                                                                    |
+| _Clean Code_ Ch. 3 sub-sections "Extract Try/Catch Blocks", "Error Handling Is One Thing"; Ch. 17 heuristic "Encapsulate Conditionals"                                    | S3, S6                                                       | named; not checked                                                                                                                                                |
+| Robert C. Martin, _Clean Architecture_ (Prentice Hall, 2017), Ch. 8 OCP, Ch. 11 DIP                                                                                       | S4, N2                                                       | TOC (InformIT)                                                                                                                                                    |
+| Michael Feathers, _Working Effectively with Legacy Code_ (Prentice Hall, 2004), Ch. 6, 10, 12, 13, 22, 25                                                                 | All T patterns; S1, S2, S9, S10; N2, N3                      | TOC and index with page numbers (publisher sample PDF, https://ptgmedia.pearsoncmg.com/images/9780131177055/samplepages/0131177052.pdf; chapter list on InformIT) |
+| Michael Feathers, "Testing Effectively With Legacy Code" (WELC Ch. 4 excerpt), InformIT, 21 Jan 2005, https://www.informit.com/articles/article.aspx?p=359417             | Seam definition, seam types, object seams preferred (T3, T4) | read (search extract of the publisher page)                                                                                                                       |
+| Alberto Savoia, "Working Effectively With Characterization Tests", Artima, 9 Mar 2007, https://www.artima.com/weblogs/viewpost.jsp?thread=198296                          | Steps of the characterization method (T1)                    | read; **secondary** for Feathers' steps, used because the book page was not opened                                                                                |
+| Alberto Savoia, "Pardon My French, But This Code Is C.R.A.P. (2)", Artima, 19 Jul 2007, https://www.artima.com/weblogs/viewpost.jsp?thread=210575                         | Origin of the CRAP formula (Savoia and Bob Evans)            | read (search extract)                                                                                                                                             |
+| Martin Fowler, "Replace Loop with Pipeline", https://refactoring.com/catalog/replaceLoopWithPipeline.html                                                                 | S5                                                           | read                                                                                                                                                              |
+| Bun docs, "Mocks", https://bun.sh/docs/test/mocks                                                                                                                         | T4 (`mock.module`, live bindings, restore does not reset)    | read                                                                                                                                                              |
+| crap4ts source: `src/crap/score.ts`, `src/complexity/nodes.ts`, `src/complexity/visitor.ts`, `src/mapping/match.ts`, `src/cli.ts`                                         | What is counted; coverage per function; default threshold    | read                                                                                                                                                              |
 
-Not used: an unlicensed full-text PDF of *WELC* that search results returned. I did not cite it.
+Not used: an unlicensed full-text PDF of _WELC_ that search results returned. I did not cite it.

@@ -1,0 +1,147 @@
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import {
+  comparePath,
+  normalizeBaselineKey,
+  UsageError,
+} from "../paths/path-key";
+import { pathExists } from "../read/inputs";
+import { BASELINE_VERSION, BaselineDocument, type RenamePair } from "../types";
+
+export const DEFAULT_BASELINE_PATH = ".quality/crap4ts-baseline.json";
+
+export async function readBaselineFile(
+  baselinePath: string,
+): Promise<BaselineDocument | null> {
+  const exists = await pathExists(baselinePath);
+  if (!exists) return null;
+  const raw = await Bun.file(baselinePath).text();
+  return parseBaselineText(raw);
+}
+
+export function parseBaselineText(raw: string): BaselineDocument {
+  if (raw.startsWith("\uFEFF")) {
+    throw new UsageError("baseline file: UTF-8 BOM is not allowed");
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new UsageError("baseline file: invalid JSON");
+  }
+  return validateBaselineDocument(parsed);
+}
+
+function validateBaselineDocument(value: unknown): BaselineDocument {
+  if (!value || typeof value !== "object") {
+    throw new UsageError("baseline file: invalid shape");
+  }
+  const doc = value as Record<string, unknown>;
+  if (doc.version !== BASELINE_VERSION) {
+    throw new UsageError("baseline file: unsupported version");
+  }
+  if (!doc.files || typeof doc.files !== "object" || Array.isArray(doc.files)) {
+    throw new UsageError("baseline file: invalid files map");
+  }
+  const files: Record<string, number> = {};
+  for (const [key, count] of Object.entries(
+    doc.files as Record<string, unknown>,
+  )) {
+    try {
+      normalizeBaselineKey(key);
+    } catch {
+      throw new UsageError(`baseline file: invalid key ${key}`);
+    }
+    if (typeof count !== "number" || !Number.isInteger(count) || count < 0) {
+      throw new UsageError(`baseline file: invalid count for ${key}`);
+    }
+    if (count > 0) files[key] = count;
+  }
+  return new BaselineDocument(files);
+}
+
+export function allowedCount(
+  baseline: BaselineDocument | null,
+  key: string,
+): number {
+  if (!baseline) return 0;
+  return baseline.files[key] ?? 0;
+}
+
+export async function applyRenamesInMemory(
+  baseline: BaselineDocument,
+  pairs: RenamePair[],
+): Promise<BaselineDocument> {
+  const sorted = [...pairs].sort(compareRenamePairs);
+  validateRenameGraph(sorted);
+  const files = { ...baseline.files };
+  let remaining = [...sorted];
+  while (remaining.length > 0) {
+    const fromSet = new Set(remaining.map((p) => p.from));
+    const ready = remaining.filter((p) => !fromSet.has(p.to));
+    if (ready.length === 0) {
+      throw new UsageError("rename map contains a cycle");
+    }
+    for (const pair of ready) {
+      await applyRenamePair(files, pair);
+      remaining = remaining.filter((p) => p !== pair);
+    }
+  }
+  return new BaselineDocument(files);
+}
+
+export function compareRenamePairs(a: RenamePair, b: RenamePair): number {
+  const byTo = comparePath(a.to, b.to);
+  if (byTo !== 0) return byTo;
+  return comparePath(a.from, b.from);
+}
+
+function validateRenameGraph(pairs: RenamePair[]): void {
+  const toCounts = new Map<string, number>();
+  for (const pair of pairs) {
+    const seen = (toCounts.get(pair.to) ?? 0) + 1;
+    toCounts.set(pair.to, seen);
+    if (seen > 1) throw new UsageError("rename map: duplicate to path");
+  }
+}
+
+async function applyRenamePair(
+  files: Record<string, number>,
+  pair: RenamePair,
+): Promise<void> {
+  const toExists = await pathExists(pair.to);
+  if (!toExists) {
+    throw new UsageError(`rename map: to path does not exist: ${pair.to}`);
+  }
+  if (!(pair.from in files)) {
+    return;
+  }
+  if (pair.to in files) {
+    throw new UsageError(
+      `rename map: to path already has a baseline key: ${pair.to}`,
+    );
+  }
+  const carried = files[pair.from];
+  if (carried !== undefined) files[pair.to] = carried;
+  delete files[pair.from];
+}
+
+export function serializeBaseline(doc: BaselineDocument): string {
+  const sortedKeys = Object.keys(doc.files).sort(comparePath);
+  const files: Record<string, number> = {};
+  for (const key of sortedKeys) {
+    const count = doc.files[key];
+    if (count !== undefined && count > 0) files[key] = count;
+  }
+  return `${JSON.stringify({ version: BASELINE_VERSION, files }, null, 2)}\n`;
+}
+
+export function buildSeedBaseline(
+  violationsByFile: Map<string, number>,
+): BaselineDocument {
+  const files: Record<string, number> = {};
+  for (const [key, count] of violationsByFile) {
+    if (count > 0) files[key] = count;
+  }
+  return new BaselineDocument(files);
+}

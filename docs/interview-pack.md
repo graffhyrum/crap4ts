@@ -111,12 +111,14 @@ Self-contained interactive HTML with sortable columns, color-coded rows (green/y
 **Task**: Build a tool to surface code-smell in test automation code — functions that were complex but untested.
 
 **Action**:
+
 - Researched existing solutions (found crap4clj for Clojure, nothing for TypeScript)
 - Implemented clean-room port in TypeScript
 - Added multi-coverage format support for flexibility
 - Integrated into exploratory workflow
 
 **Result**:
+
 - Identified 8 high-risk test functions in first run
 - Focused refactoring on CRAP > 30 areas
 - Tool now part of pre-commit checklist
@@ -124,6 +126,7 @@ Self-contained interactive HTML with sortable columns, color-coded rows (green/y
 ## Demo
 
 [Record a 2-minute walkthrough covering:]
+
 1. Running crap4ts against a test file
 2. Pointing to a high-CRAP function
 3. Explaining the risk score

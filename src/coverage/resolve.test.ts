@@ -5,8 +5,15 @@ import path from "path";
 
 describe("coverage format detection", () => {
   test("detects istanbul from JSON content", async () => {
-    const content = fs.readFileSync(path.resolve("test/fixtures/coverage-istanbul.json"), "utf-8");
-    const result = await parseCoverage(content, "coverage-final.json", undefined);
+    const content = fs.readFileSync(
+      path.resolve("test/fixtures/coverage-istanbul.json"),
+      "utf-8",
+    );
+    const result = await parseCoverage(
+      content,
+      "coverage-final.json",
+      undefined,
+    );
     expect(result).toHaveLength(1);
   });
 
@@ -37,9 +44,26 @@ describe("coverage format detection", () => {
         },
       ],
     });
-    const result = await parseCoverage(content, "v8.json", "v8", { sourceRoot: process.cwd() });
+    const result = await parseCoverage(content, "v8.json", "v8", {
+      sourceRoot: process.cwd(),
+    });
     expect(result[0]?.filePath).toBe(path.resolve("src/coverage/resolve.ts"));
-    expect(result[0]?.statements[0]).toEqual({ startLine: 1, endLine: 1, hits: 1 });
+    expect(result[0]?.statements[0].toJSON()).toEqual({
+      startLine: 1,
+      endLine: 1,
+      hits: 1,
+    });
+  });
+
+  test("does not treat a brace-only object or a script id as v8", async () => {
+    const istanbul = JSON.stringify({
+      "src/a.ts": { statementMap: {}, s: {} },
+    });
+    const byBrace = await parseCoverage(istanbul, "coverage.json", undefined);
+    expect(byBrace).toHaveLength(1);
+    await expect(
+      parseCoverage('{"scriptId":"1"}', "coverage.json", undefined),
+    ).rejects.toThrow("Invalid Istanbul entry");
   });
 
   test("detects v8 from content", async () => {
@@ -64,7 +88,10 @@ describe("coverage format detection", () => {
   });
 
   test("respects explicit format override", async () => {
-    const content = fs.readFileSync(path.resolve("test/fixtures/coverage-istanbul.json"), "utf-8");
+    const content = fs.readFileSync(
+      path.resolve("test/fixtures/coverage-istanbul.json"),
+      "utf-8",
+    );
     const result = await parseCoverage(content, "data.json", "istanbul");
     expect(result).toHaveLength(1);
   });

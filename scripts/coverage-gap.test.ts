@@ -7,7 +7,9 @@ const header = "File | % Funcs | % Lines |\n";
 describe("parseCoverageGap", () => {
   test("returns null when the All files row is missing", () => {
     expect(parseCoverageGap("")).toBeNull();
-    expect(parseCoverageGap(`${header}src/a.ts | 100.00 | 100.00 |`)).toBeNull();
+    expect(
+      parseCoverageGap(`${header}src/a.ts | 100.00 | 100.00 |`),
+    ).toBeNull();
   });
 
   test("lists a file under 95 and keeps the All files summary", () => {
@@ -19,9 +21,22 @@ describe("parseCoverageGap", () => {
   });
 
   test("returns no failing files when every file is at the gate", () => {
-    const text = `${header}All files | 100.00 | 100.00 |\nsrc/a.ts | 100.00 | 95.00 |\n`;
+    const text = `${header}All files | 100.00 | 100.00 |\nsrc/a.ts | 95.00 | 95.00 |\n`;
     expect(parseCoverageGap(text)).toEqual({
       summary: "all funcs=100.00 lines=100.00",
+      failing: [],
+    });
+  });
+
+  test("skips the header and separator rows", () => {
+    const text = [
+      "File | 1.00 | 1.00 |",
+      "------ | 1.00 | 1.00 |",
+      "All files | 99.00 | 99.00 |",
+      "src/a.ts | 96.00 | 96.00 |",
+    ].join("\n");
+    expect(parseCoverageGap(text)).toEqual({
+      summary: "all funcs=99.00 lines=99.00",
       failing: [],
     });
   });
@@ -43,7 +58,8 @@ describe("reportCoverageGap", () => {
 
   test("spawns this executable and exits 0 when the table is clean", async () => {
     let argv: string[] = [];
-    const text = "All files | 100.00 | 100.00 |\nsrc/a.ts | 100.00 | 100.00 |\n";
+    const text =
+      "All files | 100.00 | 100.00 |\nsrc/a.ts | 100.00 | 100.00 |\n";
     const code = await reportCoverageGap((next) => {
       argv = next;
       return proc(text, "", 0);

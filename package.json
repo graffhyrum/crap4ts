@@ -26,6 +26,7 @@
   "files": [
     "src/**/*.ts",
     "!src/**/*.test.ts",
+    "scripts/gate/install-hooks.ts",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -36,30 +37,38 @@
     "registry": "https://registry.npmjs.org"
   },
   "scripts": {
-    "lint": "bunx oxlint --quiet src/",
-    "fmt": "bunx oxfmt src/",
-    "fmt:check": "bunx oxfmt --check src/",
-    "check": "bunx tsc --noEmit",
+    "fmt": "bun fmt --no-script",
+    "check": "bun check --no-script",
+    "lint": "bun scripts/gate/lint.ts",
     "test": "bun test",
-    "score": "bun src/index.ts -c coverage/lcov.info -f lcov --exclude \"**/*.test.ts\" --quiet",
-    "vet": "bun scripts/vet.ts",
-    "gate": "bun test --coverage --only-failures && bun run score",
-    "rule-validator": "rule-validator",
-    "stepdown-rule": "stepdown-rule \"**/*.ts\""
+    "score": "bun scripts/gate/score.ts",
+    "vet": "bun scripts/gate/vet.ts",
+    "precommit": "bun scripts/gate/pre-commit.ts",
+    "postinstall": "bun scripts/gate/install-hooks.ts",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "changeset publish"
   },
   "dependencies": {
     "arktype": "^2.2.3",
     "typescript": "^6.0.3"
   },
   "devDependencies": {
+    "@changesets/cli": "^2.31.1",
+    "@graffhyrum/deslop-please-ts": "^0.4.0",
+    "@graffhyrum/file-selector": "^0.2.0",
+    "@graffhyrum/mutate4ts": "^3.0.0",
     "@graffhyrum/rule-validator": "^1.4.0",
     "@graffhyrum/stepdown-rule": "^0.6.0",
     "@types/bun": "^1.4.5",
-    "oxfmt": "^0.74.0",
-    "oxlint": "1.52.0"
+    "oxlint": "^1.95.0",
+    "oxlint-tsgolint": "^7.0.2008"
   },
   "engines": {
     "bun": "^1.4.5"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.4.5",
+  "patchedDependencies": {
+    "@graffhyrum/deslop-please-ts@0.4.0": "patches/@graffhyrum%2Fdeslop-please-ts@0.4.0.patch"
+  }
 }

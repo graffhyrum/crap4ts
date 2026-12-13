@@ -1,5 +1,5 @@
 import type { FileSystem } from "../detect/types";
-import { type CoverageFormat, type FileCoverage } from "../types";
+import { type CoverageFormat, type FileCoverage } from "../engine/types";
 import { parseIstanbul } from "./istanbul";
 import { parseLcov } from "./lcov";
 import { parseV8 } from "./v8";
@@ -20,13 +20,18 @@ export async function parseCoverage(
 }
 
 const parsers = {
-  istanbul: async (content: string, filePath: string) => parseIstanbul(content, filePath),
+  istanbul: async (content: string, filePath: string) =>
+    parseIstanbul(content, filePath),
   lcov: async (content: string) => parseLcov(content),
   v8: (content: string, filePath: string, source?: CoverageSource) =>
     parseV8(content, filePath, source),
 } satisfies Record<
   CoverageFormat,
-  (content: string, filePath: string, source?: CoverageSource) => Promise<FileCoverage[]>
+  (
+    content: string,
+    filePath: string,
+    source?: CoverageSource,
+  ) => Promise<FileCoverage[]>
 >;
 
 async function dispatch(
@@ -50,6 +55,9 @@ function isLcov(content: string): boolean {
 
 function isV8(content: string): boolean {
   const trimmed = content.trimStart();
-  if (!trimmed.startsWith("{")) return false;
-  return trimmed.includes('"result"') && trimmed.includes('"scriptId"');
+  return (
+    trimmed.startsWith("{") &&
+    trimmed.includes('"result"') &&
+    trimmed.includes('"scriptId"')
+  );
 }

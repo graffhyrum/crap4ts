@@ -54,7 +54,7 @@ bun src/index.ts -c coverage/lcov.info -f lcov --all
 
 ## How scoring works
 
-`computeCrapScore` in `src/crap/score.ts` computes:
+`computeCrapScore` in `src/score/crap/score.ts` computes:
 
 ```text
 score = complexity² × (1 − coverage)³ + complexity
@@ -67,7 +67,7 @@ Missing coverage counts as 0. A function is crappy when its score is **greater t
 | 10         | 0        | 110   |
 | 10         | 1        | 10    |
 
-Those two cases are tests in `src/crap/score.test.ts`. The cubic coverage term means low coverage dominates the score; the squared complexity term means a large complex function stays expensive even at full coverage.
+Those two cases are tests in `src/score/crap/score.test.ts`. The cubic coverage term means low coverage dominates the score; the squared complexity term means a large complex function stays expensive even at full coverage.
 
 ```text
 coverage/lcov.info ──► parse (lcov | istanbul | v8)
@@ -92,14 +92,13 @@ source globs ──► TS/JS parse ──┼──► compute CRAP per function
 
 ## Installation
 
-From the `ts-quality` repository root:
+Install the public package:
 
 ```bash
-bun install
-cd packages/crap4ts
+bun add -d @graffhyrum/crap4ts
 ```
 
-`crap4ts` is `@graffhyrum/crap4ts` and its `bin` is `src/index.ts`. In this workspace it is linked via `workspace:*`; outside the workspace, tools install by [release-asset URL](../../docs/MIGRATION.md#distribution).
+The package name is `@graffhyrum/crap4ts`. The `crap4ts` bin is `src/index.ts`. This repository builds and tests with Bun 1.4.5.
 
 ## Quick start
 
@@ -149,9 +148,11 @@ There is no config file; flags are the interface. A typical gate, from `package.
 
 ```json
 {
-  "score": "bun src/index.ts -c coverage/lcov.info -f lcov --exclude \"**/*.test.ts\" --quiet"
+  "score": "bun scripts/gate/score.ts"
 }
 ```
+
+`bun run score` invokes this repository's CLI with `-c coverage/lcov.info -f lcov --exclude "**/*.test.ts" --quiet`.
 
 For baseline-gated builds, run `--seed` once from a full scan, then pass `--baseline` (the default path) on later runs. `--update-baseline` shrinks stored counts for files that pass.
 
@@ -161,7 +162,7 @@ With no baseline, exit 0 means the project is not flagged and exit 1 means it is
 
 ## Develop
 
-`bun run vet` runs `scripts/vet.ts` in this order: `lint`, `fmt`, `check`, `rule-validator`, `stepdown-rule`, `fmt`, and `gate`. `gate` runs `bun test --coverage --only-failures`, then `bun run score`. Contributor notes are in [AGENTS.md](AGENTS.md). The license in `package.json` is MIT; the text is [LICENSE](LICENSE).
+`bun run vet` runs the ten-step gate in [AGENTS.md](AGENTS.md): fmt, audit, check, type-aware lint, coverage tests, stepdown-rule, rule-validator, this repo's own CRAP check, deslop-please-ts, and mutate4ts. The license in `package.json` is MIT; the text is [LICENSE](LICENSE).
 
 ## Troubleshooting
 
@@ -188,7 +189,7 @@ With no baseline, exit 0 means the project is not flagged and exit 1 means it is
 
 **Can I gate on regressions instead of absolute scores?** Yes. Seed a baseline with `--seed`, then run with `--baseline`; `--update-baseline` shrinks counts for files that now pass.
 
-**How do I use it in a pre-commit hook?** Feed staged paths with `--files-from -` and a rename map with `--renames-from` — that is the input contract used by the workspace hook.
+**How do I use it in a pre-commit hook?** Feed staged paths with `--files-from -` and a rename map with `--renames-from`. This repository's hook is `.githooks/pre-commit`. It uses `@graffhyrum/file-selector` to build that list.
 
 **Which output should CI use?** `--report json` emits the shared quality-report JSON. `--output json` writes the score report; `--output html` with `--output-file` writes an HTML report.
 

@@ -1,9 +1,13 @@
 import { join } from "node:path";
-import { parseTriageResult, scrubText, type TriageResult } from "../scripts/types";
+import { parseTriageResult, scrubText } from "../scripts/model/parse";
+import type { TriageResult } from "../scripts/model/summary";
 export type StopHookInput = {
   status: string;
   loop_count: number;
 };
+export function stopStatus(input: StopHookInput): string {
+  return input.status;
+}
 export type StopHookOutput = {
   followup_message?: string;
 };
@@ -27,18 +31,30 @@ export type SpawnedTriage =
       exit: 2;
       stderr?: string;
     };
+export function spawnedExit(spawned: SpawnedTriage): 0 | 2 {
+  return spawned.exit;
+}
+export function spawnedStderr(spawned: SpawnedTriage): string | undefined {
+  return spawned.exit === 2 ? spawned.stderr : undefined;
+}
+export function spawnedResult(spawned: SpawnedTriage): TriageResult | null {
+  return spawned.result;
+}
 if (import.meta.main) process.exit(await main(await Bun.stdin.text()));
 
 export async function main(stdinText: string): Promise<number> {
   try {
     const rawInput: unknown = JSON.parse(stdinText);
     const input = parseStopInput(rawInput);
-    const pluginRoot = process.env.CURSOR_PLUGIN_ROOT ?? join(import.meta.dir, "..");
+    const pluginRoot =
+      process.env.CURSOR_PLUGIN_ROOT ?? join(import.meta.dir, "..");
     const cwd = process.cwd();
     const gateScript = join(pluginRoot, "scripts", "gate.ts");
     const triageScript = join(pluginRoot, "scripts", "triage.ts");
     const output = await decideStop(input, {
-      gateConfigExists: await Bun.file(join(cwd, ".crap4ts", "gate.json")).exists(),
+      gateConfigExists: await Bun.file(
+        join(cwd, ".crap4ts", "gate.json"),
+      ).exists(),
       gateScriptExists: await Bun.file(gateScript).exists(),
       triageScriptExists: await Bun.file(triageScript).exists(),
       runGate: () => runSpawnedGate(gateScript),
@@ -49,7 +65,8 @@ export async function main(stdinText: string): Promise<number> {
   } catch {
     console.log(
       JSON.stringify({
-        followup_message: "The crap4ts stop hook failed. Run the crap4ts-gate skill.",
+        followup_message:
+          "The crap4ts stop hook failed. Run the crap4ts-gate skill.",
       }),
     );
     return 0;
@@ -64,7 +81,10 @@ export async function runSpawnedGate(scriptPath: string): Promise<{
   return parseGateStop(stdout, exitCode);
 }
 
-export async function runSpawnedTriage(scriptPath: string, cwd: string): Promise<SpawnedTriage> {
+export async function runSpawnedTriage(
+  scriptPath: string,
+  cwd: string,
+): Promise<SpawnedTriage> {
   const { exitCode, stdout, stderr } = await spawnScript(scriptPath);
   if (exitCode !== 0) {
     return { result: null, exit: 2, stderr };
@@ -96,13 +116,17 @@ export function parseStopInput(raw: unknown): StopHookInput {
     loop_count: record.loop_count,
   };
 }
-export async function decideStop(input: StopHookInput, deps: StopDeps): Promise<StopHookOutput> {
+export async function decideStop(
+  input: StopHookInput,
+  deps: StopDeps,
+): Promise<StopHookOutput> {
   if (!deps.gateConfigExists) return {};
   if (input.loop_count !== 0) return {};
   if (input.status !== "completed") return {};
   if (!deps.gateScriptExists || !deps.triageScriptExists) {
     return {
-      followup_message: "The crap4ts scripts are missing. Run the crap4ts-bootstrap skill.",
+      followup_message:
+        "The crap4ts scripts are missing. Run the crap4ts-bootstrap skill.",
     };
   }
   const gate = await deps.runGate();
@@ -115,16 +139,13 @@ export async function decideStop(input: StopHookInput, deps: StopDeps): Promise<
         followup_message: `The gate did not score the project. ${endSentence(shown)} Run the crap4ts-gate skill.`,
       };
     }
-    case 1:
-      break;
-    default: {
-      const exhaustive: never = gate.exit;
-      return exhaustive;
-    }
   }
   const triage = await deps.runTriage();
   if (triage.exit !== 0) {
-    const shown = scrubText(triage.stderr ?? "", "Triage did not return an action.");
+    const shown = scrubText(
+      triage.stderr ?? "",
+      "Triage did not return an action.",
+    );
     return {
       followup_message: `The gate flagged the project. ${endSentence(shown)} Run the crap4ts-triage skill.`,
     };
@@ -132,7 +153,8 @@ export async function decideStop(input: StopHookInput, deps: StopDeps): Promise<
   const action = triage.result.action;
   if (action === null) {
     return {
-      followup_message: "The project is flagged. Triage named no in-repo function. Stop.",
+      followup_message:
+        "The project is flagged. Triage named no in-repo function. Stop.",
     };
   }
   return {
@@ -159,7 +181,15 @@ async function spawnScript(scriptPath: string): Promise<{
 }
 function badStatus(status: string): boolean {
   if (status.length > 32) return true;
-  return /[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(status);
+  return /[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(
+    status,
+  );
+}
+export function gateStopCode(parsed: {
+  exit: 0 | 1 | 2;
+  message?: string;
+}): 0 | 1 | 2 {
+  return parsed.exit;
 }
 export function parseGateStop(
   stdout: string,
@@ -174,13 +204,20 @@ export function parseGateStop(
     if (!isRecord(raw)) return invalid;
     const record = raw;
     if (record.version !== 1) return invalid;
-    if (record.exit !== 0 && record.exit !== 1 && record.exit !== 2) return invalid;
+    if (record.exit !== 0 && record.exit !== 1 && record.exit !== 2)
+      return invalid;
     if (typeof record.message !== "string") return invalid;
     if (typeof record.isFlagged !== "boolean") return invalid;
     if (record.exit !== exitCode) {
-      return { exit: 2, message: "gate process exit disagrees with the report" };
+      return {
+        exit: 2,
+        message: "gate process exit disagrees with the report",
+      };
     }
-    if ((record.exit === 0 && record.isFlagged) || (record.exit === 1 && !record.isFlagged)) {
+    if (
+      (record.exit === 0 && record.isFlagged) ||
+      (record.exit === 1 && !record.isFlagged)
+    ) {
       return { exit: 2, message: "gate report disagrees with its exit code" };
     }
     const message = scrubText(record.message, "Fix the setup.");

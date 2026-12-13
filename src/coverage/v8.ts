@@ -3,9 +3,14 @@ import { type } from "arktype";
 import path from "path";
 import { bunFileSystem } from "../detect/fs";
 import type { FileSystem } from "../detect/types";
-import type { FileCoverage, StatementCoverage } from "../types";
-import { CrapError } from "../types";
-import { V8CoverageSchema, V8FunctionSchema, V8RangeSchema, V8ScriptSchema } from "../schemas";
+import { FileCoverage, StatementCoverage } from "../engine/types";
+import { CrapError } from "../engine/types";
+import {
+  V8CoverageSchema,
+  V8FunctionSchema,
+  V8RangeSchema,
+  V8ScriptSchema,
+} from "../engine/schemas";
 
 type V8Range = typeof V8RangeSchema.infer;
 type V8Function = typeof V8FunctionSchema.infer;
@@ -29,7 +34,9 @@ export async function parseV8(
 ): Promise<FileCoverage[]> {
   const parsed = V8CoverageSchema(content);
   if (parsed instanceof type.errors)
-    throw new CrapError(`Invalid coverage file: ${filePath}\n${parsed.summary}`);
+    throw new CrapError(
+      `Invalid coverage file: ${filePath}\n${parsed.summary}`,
+    );
   const sourceRoot = options.sourceRoot ?? process.cwd();
   const fs = options.fs ?? bunFileSystem;
   const warn = options.warn ?? console.warn;
@@ -46,13 +53,15 @@ async function convertScripts(
   const root = await fs.realPath(path.resolve(sourceRoot));
   for (const script of scripts) {
     const opened = await openInsideRoot(script.url, root, fs, warn);
-    if (!opened) continue;
-    if (offsetPastEnd(script.functions, opened.text.length)) {
-      throw new CrapError(`Invalid coverage file: offset past end of ${opened.filePath}`);
+    if (opened === false) continue;
+    if (offsetPastEnd(script.functions, opened.text.length) !== false) {
+      throw new CrapError(
+        `Invalid coverage file: offset past end of ${opened.filePath}`,
+      );
     }
     const lineOffsets = buildLineOffsets(opened.text);
     const statements = extractStatements(script.functions, lineOffsets);
-    results.push({ filePath: opened.filePath, statements });
+    results.push(new FileCoverage(opened.filePath, statements));
   }
   return results;
 }
@@ -62,13 +71,13 @@ async function openInsideRoot(
   root: string,
   fs: FileSystem,
   warn: (msg: string) => void,
-): Promise<OpenedSource | undefined> {
+): Promise<OpenedSource | false> {
   const logical = pathFromCoverageUrl(url, root);
-  if (logical === undefined) return undefined;
+  if (logical === false) return false;
   const filePath = await fs.realPath(logical);
-  if (!isInsideRoot(filePath, root)) return undefined;
+  if (isInsideRoot(filePath, root) === false) return false;
   const text = await readSource(filePath, fs, warn);
-  if (text === undefined) return undefined;
+  if (text === false) return false;
   return { filePath, text };
 }
 
@@ -76,32 +85,32 @@ async function readSource(
   filePath: string,
   fs: FileSystem,
   warn: (msg: string) => void,
-): Promise<string | undefined> {
+): Promise<string | false> {
   try {
     const text = await fs.readText(filePath);
     if (text === null) {
       warn(`Warning: cannot read source file ${filePath}, skipping`);
-      return undefined;
+      return false;
     }
     return text;
   } catch {
     warn(`Warning: cannot read source file ${filePath}, skipping`);
-    return undefined;
+    return false;
   }
 }
 
-function pathFromCoverageUrl(url: string, sourceRoot: string): string | undefined {
+function pathFromCoverageUrl(url: string, sourceRoot: string): string | false {
   if (url.startsWith("file://")) return fileUrlPath(url);
   if (path.isAbsolute(url)) return url;
   if (url !== "" && !url.includes("://")) return path.resolve(sourceRoot, url);
-  return undefined;
+  return false;
 }
 
-function fileUrlPath(url: string): string | undefined {
+function fileUrlPath(url: string): string | false {
   try {
     return fileURLToPath(url);
   } catch {
-    return undefined;
+    return false;
   }
 }
 
@@ -112,23 +121,23 @@ function isInsideRoot(filePath: string, sourceRoot: string): boolean {
 }
 
 function offsetPastEnd(functions: V8Function[], sourceLength: number): boolean {
-  for (const fn of functions) {
-    for (const range of fn.ranges) {
-      if (range.endOffset > sourceLength) return true;
-    }
-  }
-  return false;
+  return functions.some((fn) =>
+    fn.ranges.some((range) => range.endOffset > sourceLength),
+  );
 }
 
 function buildLineOffsets(source: string): number[] {
-  const offsets = [0];
-  for (let i = 0; i < source.length; i++) {
+  const offsets = ["".length];
+  for (let i = "".length; i !== source.length; i++) {
     if (source[i] === "\n") offsets.push(i + 1);
   }
   return offsets;
 }
 
-function extractStatements(functions: V8Function[], lineOffsets: number[]): StatementCoverage[] {
+function extractStatements(
+  functions: V8Function[],
+  lineOffsets: number[],
+): StatementCoverage[] {
   const statements: StatementCoverage[] = [];
   for (const fn of functions) {
     for (const range of fn.ranges) {
@@ -138,21 +147,24 @@ function extractStatements(functions: V8Function[], lineOffsets: number[]): Stat
   return statements;
 }
 
-function rangeToStatement(range: V8Range, lineOffsets: number[]): StatementCoverage {
-  return {
-    startLine: offsetToLine(range.startOffset, lineOffsets),
-    endLine: offsetToLine(range.endOffset, lineOffsets),
-    hits: range.count,
-  };
+function rangeToStatement(
+  range: V8Range,
+  lineOffsets: number[],
+): StatementCoverage {
+  return new StatementCoverage(
+    offsetToLine(range.startOffset, lineOffsets),
+    offsetToLine(range.endOffset, lineOffsets),
+    range.count,
+  );
 }
 
 function offsetToLine(offset: number, lineOffsets: number[]): number {
-  let lo = 0;
-  let hi = lineOffsets.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (lineOffsets[mid] <= offset) lo = mid;
-    else hi = mid - 1;
+  const lines = lineOffsets.flatMap((start, index) =>
+    start > offset ? [] : [index + 1],
+  );
+  const line = lines.at(-1);
+  if (line === undefined) {
+    throw new Error(`offset ${offset} is before the first line`);
   }
-  return lo + 1;
+  return line;
 }

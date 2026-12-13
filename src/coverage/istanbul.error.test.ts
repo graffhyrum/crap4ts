@@ -1,6 +1,6 @@
 import { test, expect, describe } from "bun:test";
 import { parseIstanbul } from "./istanbul";
-import { CrapError } from "../types";
+import { CrapError } from "../engine/types";
 
 describe("Istanbul parser error paths", () => {
   test("throws CrapError on invalid JSON", () => {

@@ -9,12 +9,7 @@
   "homepage": "https://github.com/graffhyrum/crap4ts",
   "repository": "https://github.com/graffhyrum/crap4ts",
   "license": "UNLICENSED",
-  "keywords": [
-    "crap4ts",
-    "CRAP",
-    "coverage",
-    "quality-gate"
-  ],
+  "keywords": ["crap4ts", "CRAP", "coverage", "quality-gate"],
   "category": "developer-tools",
   "skills": "./skills/",
   "hooks": "./hooks/hooks.json"
