@@ -1,4 +1,4 @@
-import type { CoverageFormat } from "../types";
+import type { CoverageFormat } from "../engine/types";
 
 export interface FileSystem {
   exists(path: string): Promise<boolean>;
@@ -7,7 +7,7 @@ export interface FileSystem {
 }
 
 export interface RunnerAdapter {
-  readonly name: string;
+  name(): string;
   detect(projectRoot: string): Promise<boolean>;
   getCoverageConfig(): { path: string; format: CoverageFormat };
   generateConfig(): string;

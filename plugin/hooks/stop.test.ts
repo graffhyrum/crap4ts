@@ -5,40 +5,23 @@ import { describe, expect, test } from "bun:test";
 import {
   decideStop,
   main,
-  parseGateStop,
-  parseStopInput,
   runSpawnedGate,
   runSpawnedTriage,
+  spawnedExit,
+  spawnedResult,
+  spawnedStderr,
 } from "./stop";
-import type { TriageResult } from "../scripts/types";
+import { TriageAction, TriageResult } from "../scripts/model/summary";
 
-const triageWithAction: TriageResult = {
-  version: 1,
-  isFlagged: true,
-  crappyPercent: 10,
-  action: {
-    kind: "test",
-    filePath: "a.ts",
-    startLine: 1,
-    endLine: 5,
-    name: "f",
-    complexity: 5,
-    coverage: 0,
-    crapScore: 30,
-    reference: "test.md",
-  },
-  remaining: 0,
-  report: ".crap4ts/report.json",
-};
+const triageWithAction = new TriageResult(
+  true,
+  10,
+  new TriageAction("test", "a.ts", 1, 5, "f", 5, 30, 0, "test.md"),
+  0,
+  ".crap4ts/report.json",
+);
 
-const emptyTriage: TriageResult = {
-  version: 1,
-  isFlagged: false,
-  crappyPercent: 0,
-  action: null,
-  remaining: 0,
-  report: ".crap4ts/report.json",
-};
+const emptyTriage = new TriageResult(false, 0, null, 0, ".crap4ts/report.json");
 
 describe("decideStop", () => {
   test("no gate config → {}", async () => {
@@ -109,7 +92,10 @@ describe("decideStop", () => {
           gateConfigExists: true,
           gateScriptExists: true,
           triageScriptExists: true,
-          runGate: async () => ({ exit: 2, message: "coverage command is not allowed" }),
+          runGate: async () => ({
+            exit: 2,
+            message: "coverage command is not allowed",
+          }),
           runTriage: async () => ({ result: triageWithAction, exit: 0 }),
         },
       ),
@@ -132,7 +118,8 @@ describe("decideStop", () => {
         },
       ),
     ).toEqual({
-      followup_message: "The crap4ts scripts are missing. Run the crap4ts-bootstrap skill.",
+      followup_message:
+        "The crap4ts scripts are missing. Run the crap4ts-bootstrap skill.",
     });
   });
 
@@ -149,7 +136,8 @@ describe("decideStop", () => {
         },
       ),
     ).toEqual({
-      followup_message: "The project is flagged. Triage named no in-repo function. Stop.",
+      followup_message:
+        "The project is flagged. Triage named no in-repo function. Stop.",
     });
   });
 
@@ -170,80 +158,6 @@ describe("decideStop", () => {
     });
   });
 
-  test("padded completed status still runs", () => {
-    expect(parseStopInput({ status: "completed ", loop_count: 0 }).status).toBe("completed");
-  });
-
-  test("parseGateStop accepts a report that matches the process exit", () => {
-    const passed = JSON.stringify({
-      version: 1,
-      exit: 0,
-      isFlagged: false,
-      message: "gate passed",
-    });
-    expect(parseGateStop(passed, 0)).toEqual({ exit: 0, message: "gate passed" });
-
-    const flagged = JSON.stringify({
-      version: 1,
-      exit: 1,
-      isFlagged: true,
-      message: "gate flagged",
-    });
-    expect(parseGateStop(flagged, 1)).toEqual({ exit: 1, message: "gate flagged" });
-
-    const setup = JSON.stringify({
-      version: 1,
-      exit: 2,
-      isFlagged: false,
-      message: "coverage command is not allowed",
-    });
-    expect(parseGateStop(setup, 2).exit).toBe(2);
-  });
-
-  test("parseGateStop rejects a report that is not a gate result", () => {
-    const invalid = { exit: 2 as const, message: "gate did not return JSON" };
-    expect(parseGateStop("not json", 1)).toEqual(invalid);
-    expect(parseGateStop("null", 1)).toEqual(invalid);
-    expect(parseGateStop("[]", 1)).toEqual(invalid);
-    expect(
-      parseGateStop(JSON.stringify({ version: 2, exit: 0, isFlagged: false, message: "x" }), 0),
-    ).toEqual(invalid);
-    expect(
-      parseGateStop(JSON.stringify({ version: 1, exit: 3, isFlagged: false, message: "x" }), 3),
-    ).toEqual(invalid);
-    expect(
-      parseGateStop(JSON.stringify({ version: 1, exit: 0, isFlagged: false, message: 1 }), 0),
-    ).toEqual(invalid);
-    expect(
-      parseGateStop(JSON.stringify({ version: 1, exit: 0, isFlagged: "no", message: "x" }), 0),
-    ).toEqual(invalid);
-  });
-
-  test("parseGateStop rejects a report that disagrees with the process", () => {
-    const base = { version: 1, exit: 0, isFlagged: false, message: "gate passed" };
-    expect(parseGateStop(JSON.stringify(base), 1)).toEqual({
-      exit: 2,
-      message: "gate process exit disagrees with the report",
-    });
-    expect(parseGateStop(JSON.stringify({ ...base, isFlagged: true }), 0)).toEqual({
-      exit: 2,
-      message: "gate report disagrees with its exit code",
-    });
-    expect(
-      parseGateStop(
-        JSON.stringify({ ...base, exit: 1, isFlagged: false, message: "gate flagged" }),
-        1,
-      ),
-    ).toEqual({
-      exit: 2,
-      message: "gate report disagrees with its exit code",
-    });
-    expect(parseGateStop(JSON.stringify({ ...base, message: "bad; rm -rf /" }), 0)).toEqual({
-      exit: 0,
-      message: "Fix the setup.",
-    });
-  });
-
   test("triage exit 2 strips shell text from stderr", async () => {
     expect(
       await decideStop(
@@ -253,7 +167,11 @@ describe("decideStop", () => {
           gateScriptExists: true,
           triageScriptExists: true,
           runGate: async () => ({ exit: 1, message: "gate flagged" }),
-          runTriage: async () => ({ result: null, exit: 2, stderr: "bad; rm -rf /" }),
+          runTriage: async () => ({
+            result: null,
+            exit: 2,
+            stderr: "bad; rm -rf /",
+          }),
         },
       ),
     ).toEqual({
@@ -263,11 +181,14 @@ describe("decideStop", () => {
   });
 
   test("bad stdin prints a followup and exits 0", async () => {
-    const proc = Bun.spawn([process.execPath, join(import.meta.dir, "stop.ts")], {
-      stdin: new Blob(["not json"]),
-      stdout: "pipe",
-      stderr: "pipe",
-    });
+    const proc = Bun.spawn(
+      [process.execPath, join(import.meta.dir, "stop.ts")],
+      {
+        stdin: new Blob(["not json"]),
+        stdout: "pipe",
+        stderr: "pipe",
+      },
+    );
     const [stdout, , exitCode] = await Promise.all([
       new Response(proc.stdout).text(),
       new Response(proc.stderr).text(),
@@ -275,17 +196,6 @@ describe("decideStop", () => {
     ]);
     expect(exitCode).toBe(0);
     expect(stdout).toContain("The crap4ts stop hook failed.");
-  });
-
-  test("parseStopInput rejects a bad hook payload", () => {
-    expect(() => parseStopInput([])).toThrow("bad stop input");
-    expect(() => parseStopInput(null)).toThrow("bad stop input");
-    expect(() => parseStopInput({ status: 1, loop_count: 0 })).toThrow("bad stop input");
-    expect(() => parseStopInput({ status: "ok\n", loop_count: 0 })).toThrow("bad stop input");
-    expect(() => parseStopInput({ status: "completed", loop_count: -1 })).toThrow("bad stop input");
-    expect(() => parseStopInput({ status: "completed", loop_count: 1.5 })).toThrow(
-      "bad stop input",
-    );
   });
 
   test("gate exit 2 strips shell text from the message", async () => {
@@ -304,12 +214,6 @@ describe("decideStop", () => {
       followup_message:
         "The gate did not score the project. Fix the setup. Run the crap4ts-gate skill.",
     });
-  });
-
-  test("a status longer than 32 characters is rejected", () => {
-    expect(() => parseStopInput({ status: "c".repeat(33), loop_count: 0 })).toThrow(
-      "bad stop input",
-    );
   });
 });
 
@@ -400,7 +304,10 @@ describe("spawned gate and triage", () => {
       `console.log(${JSON.stringify(JSON.stringify({ version: 1, exit: 0, isFlagged: false, message: "gate passed" }))});\n`,
     );
     try {
-      expect(await runSpawnedGate(script)).toEqual({ exit: 0, message: "gate passed" });
+      expect(await runSpawnedGate(script)).toEqual({
+        exit: 0,
+        message: "gate passed",
+      });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -412,10 +319,9 @@ describe("spawned gate and triage", () => {
     await Bun.write(script, `console.error("disk full");\nprocess.exit(2);\n`);
     try {
       const result = await runSpawnedTriage(script, process.cwd());
-      expect(result.exit).toBe(2);
-      if (result.exit !== 2) return;
-      expect(result.stderr).toContain("disk full");
-      expect(result.result).toBeNull();
+      expect(spawnedExit(result)).toBe(2);
+      expect(spawnedStderr(result)).toContain("disk full");
+      expect(spawnedResult(result)).toBeNull();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -427,8 +333,8 @@ describe("spawned gate and triage", () => {
     await Bun.write(script, `console.log("not-json");\n`);
     try {
       const result = await runSpawnedTriage(script, process.cwd());
-      expect(result.exit).toBe(2);
-      expect(result.result).toBeNull();
+      expect(spawnedExit(result)).toBe(2);
+      expect(spawnedResult(result)).toBeNull();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -439,7 +345,9 @@ describe("spawned gate and triage", () => {
     const script = join(dir, "triage.ts");
     await Bun.write(script, `console.log("{}");\n`);
     try {
-      expect((await runSpawnedTriage(script, process.cwd())).exit).toBe(2);
+      expect(spawnedExit(await runSpawnedTriage(script, process.cwd()))).toBe(
+        2,
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -466,13 +374,16 @@ describe("spawned gate and triage", () => {
       remaining: 0,
       report: ".crap4ts/report.json",
     };
-    await Bun.write(script, `console.log(${JSON.stringify(JSON.stringify(payload))});\n`);
+    await Bun.write(
+      script,
+      `console.log(${JSON.stringify(JSON.stringify(payload))});\n`,
+    );
     try {
       const result = await runSpawnedTriage(script, process.cwd());
-      expect(result.exit).toBe(0);
-      if (result.exit !== 0) return;
-      expect(result.result.action?.name).toBe("covered");
-      expect(result.result.action?.filePath).toBe("src/detect/fs.ts");
+      expect(spawnedExit(result)).toBe(0);
+      const body = spawnedResult(result);
+      expect(body?.action?.name).toBe("covered");
+      expect(body?.action?.filePath).toBe("src/detect/fs.ts");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

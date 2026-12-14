@@ -20,15 +20,18 @@ const withLockb = makeFs({ exists: async (p) => p.endsWith("bun.lockb") });
 const withLock = makeFs({ exists: async (p) => p.endsWith("bun.lock") });
 
 const withBunDep = makeFs({
-  readText: async () => JSON.stringify({ name: "test", dependencies: { bun: "*" } }),
+  readText: async () =>
+    JSON.stringify({ name: "test", dependencies: { bun: "*" } }),
 });
 
 const withTypesBunDev = makeFs({
-  readText: async () => JSON.stringify({ name: "test", devDependencies: { "@types/bun": "*" } }),
+  readText: async () =>
+    JSON.stringify({ name: "test", devDependencies: { "@types/bun": "*" } }),
 });
 
 const withBunTestScript = makeFs({
-  readText: async () => JSON.stringify({ name: "test", scripts: { test: "bun test" } }),
+  readText: async () =>
+    JSON.stringify({ name: "test", scripts: { test: "bun test" } }),
 });
 
 const allAbsent = makeFs({
@@ -82,7 +85,9 @@ describe("bunAdapter", () => {
   });
 
   test('generateConfig contains coverageReporter = ["lcov"]', () => {
-    expect(bunAdapter.generateConfig()).toContain('coverageReporter = ["lcov"]');
+    expect(bunAdapter.generateConfig()).toContain(
+      'coverageReporter = ["lcov"]',
+    );
   });
 
   test("configFilename → bunfig.toml", () => {

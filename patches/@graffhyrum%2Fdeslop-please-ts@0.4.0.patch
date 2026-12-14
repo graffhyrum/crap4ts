@@ -1,0 +1,15 @@
+diff --git a/test-file.ts b/test-file.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..c10e5e60e851e924dea5b99d1bfb1eda6f35f453
+--- /dev/null
++++ b/test-file.ts
+@@ -0,0 +1,9 @@
++const TEST_SUFFIXES = [".test.ts", ".spec.ts"] as const;
++
++export function isTestFile(path: string): boolean {
++  const normalized = path.replace(/\\/g, "/");
++  const segments = normalized.split("/");
++  if (segments.includes("__tests__")) return true;
++  const base = segments.pop() ?? normalized;
++  return TEST_SUFFIXES.some((suffix) => base.endsWith(suffix));
++}

@@ -1,0 +1,103 @@
+import { describe, expect, test } from "bun:test";
+import { assembleConfig } from "../engine/config/config-build";
+import { FileTargeting } from "../engine/config/targeting";
+
+function sample() {
+  return assembleConfig(
+    "cov.json",
+    "lcov",
+    30,
+    0,
+    "table",
+    undefined,
+    "score",
+    false,
+    false,
+    "**/*.ts",
+    "**/node_modules/**",
+    [],
+    false,
+    false,
+    false,
+    false,
+    ".quality/crap4ts-baseline.json",
+    false,
+    false,
+    FileTargeting.empty(),
+  );
+}
+
+describe("config patches", () => {
+  test("replaces each stored value", () => {
+    const targeting = FileTargeting.flags(["src/a.ts"]);
+    const config = sample()
+      .patch("coveragePath", "other.json")
+      .patch("format", "v8")
+      .patch("threshold", 12)
+      .patch("projectThreshold", 4)
+      .patch("output", "html")
+      .patch("outputFile", "out.html")
+      .patch("sort", "name")
+      .patch("showAll", true)
+      .patch("onlyCrappyDeprecated", true)
+      .patch("include", "src/**/*.ts")
+      .patch("exclude", "dist/**")
+      .patch("files", ["src/a.ts"])
+      .patch("init", true)
+      .patch("skipGitignore", true)
+      .patch("quiet", true)
+      .patch("reportJson", true)
+      .patch("baselinePath", "base.json")
+      .patch("updateBaseline", true)
+      .patch("seed", true)
+      .patch("targeting", targeting);
+    expect(config.coveragePath).toBe("other.json");
+    expect(config.format).toBe("v8");
+    expect(config.threshold).toBe(12);
+    expect(config.projectThreshold).toBe(4);
+    expect(config.output).toBe("html");
+    expect(config.outputFile).toBe("out.html");
+    expect(config.sort).toBe("name");
+    expect(config.showAll).toBe(true);
+    expect(config.onlyCrappyDeprecated).toBe(true);
+    expect(config.include).toBe("src/**/*.ts");
+    expect(config.exclude).toBe("dist/**");
+    expect(config.files).toEqual(["src/a.ts"]);
+    expect(config.init).toBe(true);
+    expect(config.skipGitignore).toBe(true);
+    expect(config.quiet).toBe(true);
+    expect(config.reportJson).toBe(true);
+    expect(config.baselinePath).toBe("base.json");
+    expect(config.updateBaseline).toBe(true);
+    expect(config.seed).toBe(true);
+    expect(config.targeting).toBe(targeting);
+    expect(targeting.filesFlags).toEqual(["src/a.ts"]);
+    expect(targeting.filesFromPaths).toEqual([]);
+    expect(targeting.filesFromPresent).toBe(false);
+    expect(targeting.filesFromEmpty).toBe(false);
+    expect(targeting.legacyFiles).toEqual([]);
+    expect(targeting.legacyPresent).toBe(false);
+    expect(targeting.renamesFrom).toBeUndefined();
+    expect(targeting.renamePairs).toEqual([]);
+  });
+
+  test("empty and legacy targeting leave file-from flags off", () => {
+    const empty = FileTargeting.empty();
+    expect(empty.filesFromPresent).toBe(false);
+    expect(empty.filesFromEmpty).toBe(false);
+    expect(empty.legacyPresent).toBe(false);
+    const legacy = FileTargeting.legacy(["src/a.ts"]);
+    expect(legacy.filesFromPresent).toBe(false);
+    expect(legacy.filesFromEmpty).toBe(false);
+    expect(legacy.legacyPresent).toBe(true);
+    expect(FileTargeting.legacy([]).legacyPresent).toBe(false);
+  });
+
+  test("rejects a patch of the wrong type or an unknown key", () => {
+    const config = sample();
+    expect(() => config.patch("threshold", "12")).toThrow("number");
+    expect(() => config.patch("quiet", "yes")).toThrow("boolean");
+    expect(() => config.patch("coveragePath", 1)).toThrow("string");
+    expect(() => config.patch("nope", true)).toThrow("unknown config patch");
+  });
+});
