@@ -26,7 +26,6 @@
   "files": [
     "src/**/*.ts",
     "!src/**/*.test.ts",
-    "scripts/gate/install-hooks.ts",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -44,7 +43,7 @@
     "score": "bun scripts/gate/score.ts",
     "vet": "bun scripts/gate/vet.ts",
     "precommit": "bun scripts/gate/pre-commit.ts",
-    "postinstall": "bun scripts/gate/install-hooks.ts",
+    "prepare": "bun scripts/setup-hooks.ts",
     "changeset": "changeset",
     "version-packages": "changeset version",
     "release": "changeset publish"
