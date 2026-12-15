@@ -28,3 +28,5 @@ logs/
 .quality/
 crap-report.html
 crap-report-test.html
+
+.mutate4ts-cache/
