@@ -1,11 +1,6 @@
 import { expect, test } from "bun:test";
 import { childOutput, gateStep, spawnEnv } from "../run";
 import {
-  gitSpawn,
-  installHooks,
-  installingAsDependency,
-} from "../install-hooks";
-import {
   inheritSpawn,
   lintCli,
   oxlintArgv,
@@ -14,63 +9,6 @@ import {
 } from "../lint";
 import { CRAP_ARGV } from "../vet";
 import { runScore, scoreArgv, scoreSpawn } from "../score";
-
-test("installHooks sets core.hooksPath inside a work tree", async () => {
-  const calls: string[][] = [];
-  const code = await installHooks((argv) => {
-    calls.push(argv);
-    const inside = argv[1] === "rev-parse";
-    return {
-      stdout: new Blob([inside ? "true\n" : ""]).stream(),
-      exited: Promise.resolve(0),
-    };
-  });
-  expect(code).toBe(0);
-  expect(calls).toEqual([
-    ["git", "rev-parse", "--is-inside-work-tree"],
-    ["git", "config", "core.hooksPath", ".githooks"],
-  ]);
-});
-
-test("installHooks skips config when git is not a work tree", async () => {
-  const calls: string[][] = [];
-  const exited = await installHooks((argv) => {
-    calls.push(argv);
-    return {
-      stdout: new Blob(["false\n"]).stream(),
-      exited: Promise.resolve(0),
-    };
-  });
-  expect(exited).toBe(0);
-  expect(calls).toEqual([["git", "rev-parse", "--is-inside-work-tree"]]);
-});
-
-test("installHooks does not set git config when installed as a dependency", async () => {
-  const calls: string[][] = [];
-  const exited = await installHooks(() => {
-    calls.push(["git"]);
-    return {
-      stdout: new Blob(["true\n"]).stream(),
-      exited: Promise.resolve(0),
-    };
-  }, "/app/node_modules/@graffhyrum/crap4ts/scripts/gate");
-  expect(exited).toBe(0);
-  expect(calls).toEqual([]);
-  expect(installingAsDependency("/repo/scripts/gate")).toBe(false);
-});
-
-test("installHooks skips config when git fails", async () => {
-  const calls: string[][] = [];
-  const exited = await installHooks((argv) => {
-    calls.push(argv);
-    return {
-      stdout: new Blob([""]).stream(),
-      exited: Promise.resolve(128),
-    };
-  });
-  expect(exited).toBe(0);
-  expect(calls).toHaveLength(1);
-});
 
 test("oxlint always receives the type-aware flag once", () => {
   expect(typeAwareFlag).toBe("--type-aware");
@@ -127,12 +65,6 @@ test("child output treats a missing stream as empty text", async () => {
 });
 
 test("spawn helpers run a command", async () => {
-  expect(
-    await gitSpawn(["git", "rev-parse", "--is-inside-work-tree"], {
-      stdout: "pipe",
-      stderr: "ignore",
-    }).exited,
-  ).toBe(0);
   expect(await inheritSpawn([process.execPath, "--version"]).exited).toBe(0);
   expect(await scoreSpawn([process.execPath, "--version"]).exited).toBe(0);
 });

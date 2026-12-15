@@ -55,10 +55,11 @@ export async function childOutput(
 
 export async function runStep(
   step: Step,
-  spawn: GateSpawn = bunSpawn,
+  spawn?: GateSpawn,
+  quiet = false,
 ): Promise<number> {
-  process.stderr.write(`vet: ${step.label}\n`);
-  const proc = spawn(resolveArgv(step.argv), {
+  if (!quiet) process.stderr.write(`vet: ${step.label}\n`);
+  const proc = (spawn ?? bunSpawn)(resolveArgv(step.argv), {
     stdout: "inherit",
     stderr: "inherit",
     stdin: "inherit",

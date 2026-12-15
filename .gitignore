@@ -10,8 +10,10 @@ yarn-error.log*
 
 .vscode/*
 .idea/
-.cursor/
+.cursor/*
+!.cursor/hooks.json
 .cursorindexingignore
+.vet-metrics.jsonl
 logs/
 
 .DS_Store
@@ -26,3 +28,5 @@ logs/
 .quality/
 crap-report.html
 crap-report-test.html
+
+.mutate4ts-cache/

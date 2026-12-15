@@ -1,6 +1,6 @@
 # crap4ts Agent Instructions
 
-Standalone repository for `@graffhyrum/crap4ts`. The package publishes to the public npm registry. `bun run vet` is the only quality gate CI and release run.
+Standalone repository for `@graffhyrum/crap4ts`. The package publishes to the public npm registry. `bun run vet` is the quality gate a push and a publish both run.
 
 ## Quality gate
 
@@ -17,7 +17,16 @@ Standalone repository for `@graffhyrum/crap4ts`. The package publishes to the pu
 9. `deslop-please-ts`
 10. `mutate4ts`
 
-`bun scripts/gate/pre-commit.ts` reads staged paths from `@graffhyrum/file-selector` and passes them to the file-scoped gates with `--files-from`. The git hook is `.githooks/pre-commit` (Bun). `postinstall` points `core.hooksPath` at `.githooks`.
+`bun run vet --help` prints usage and exits 0. `bun run vet --quiet` runs the same steps without the per-step banner.
+
+The gate is front-loaded:
+
+1. `.cursor/hooks.json` runs `bun run vet --quiet` when an agent stops.
+2. `prepare` runs `scripts/setup-hooks.ts`, which sets `core.hooksPath` to `.githooks` when this directory is the git root. `.githooks/pre-commit` runs `scripts/gate/pre-commit.ts`: it refuses a staged path that also has unstaged edits, selects staged paths with `@graffhyrum/file-selector --staged`, and runs file-scoped `fmt --check`, `oxlint --type-aware`, `stepdown-rule`, and `rule-validator`.
+3. `.githooks/pre-push` and `.githooks/pre-merge-commit` run `bun run vet` on every branch.
+4. `.github/workflows/publish.yml` vets, then publishes with provenance.
+
+Every hook run appends one JSON line to `.vet-metrics.jsonl`.
 
 ## Error Propagation
 

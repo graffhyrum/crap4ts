@@ -31,11 +31,52 @@ export const steps: readonly Step[] = [
   gateStep("mutate4ts", mutationArgv()),
 ];
 
-export async function runVet(
+export async function vetCli(
+  argv: readonly string[] = process.argv.slice(2),
   planned: readonly Step[] = steps,
 ): Promise<number> {
+  const flags = parseVetArgs(argv);
+  if (flags.help) {
+    process.stdout.write(`${vetUsage()}\n`);
+    return 0;
+  }
+  if (flags.unknown.length > 0) {
+    process.stderr.write(`vet: unknown option ${flags.unknown.join(", ")}\n`);
+    return 2;
+  }
+  return runVet(planned, flags.quiet);
+}
+
+function parseVetArgs(argv: readonly string[]): {
+  readonly help: boolean;
+  readonly quiet: boolean;
+  readonly unknown: readonly string[];
+} {
+  return {
+    help: argv.includes("--help"),
+    quiet: argv.includes("--quiet"),
+    unknown: argv.filter((arg) => arg !== "--quiet" && arg !== "--help"),
+  };
+}
+
+function vetUsage(): string {
+  return [
+    "usage: bun run vet [--quiet] [--help]",
+    "",
+    "Run the ten quality gates in order. Stop at the first failure.",
+    "",
+    "options:",
+    "  --quiet   hide the per-step banner",
+    "  --help    show this message",
+  ].join("\n");
+}
+
+export async function runVet(
+  planned: readonly Step[] = steps,
+  quiet = false,
+): Promise<number> {
   for (const step of planned) {
-    const exitCode = await runStep(step);
+    const exitCode = await runStep(step, undefined, quiet);
     if (exitCode === 0) continue;
     process.stderr.write(
       `vet: step "${stepLabel(step)}" failed (exit ${exitCode})\n`,
@@ -69,4 +110,4 @@ export function skipMutationTarget(key: string): boolean {
   return /\.(test|spec)\.(ts|tsx|mts|cts)$/.test(key);
 }
 
-if (import.meta.main) process.exit(await runVet());
+if (import.meta.main) process.exit(await vetCli());

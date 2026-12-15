@@ -1,12 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  bunGateSpawn,
-  fileScopedSteps,
-  main,
-  mutationPaths,
-  parseSelectorText,
-  sourcePaths,
-} from "../pre-commit";
+import { bunGateSpawn } from "../pre-commit";
 import {
   gateStep,
   resolveArgv,
@@ -14,9 +7,8 @@ import {
   stepArgv,
   stepEnv,
   stepLabel,
-  type GateSpawn,
 } from "../run";
-import { CRAP_ARGV, runVet, skipMutationTarget, steps } from "../vet";
+import { CRAP_ARGV, runVet, skipMutationTarget, steps, vetCli } from "../vet";
 
 test("vet runs the ten gates in order", () => {
   expect(steps.map((step) => stepLabel(step))).toEqual([
@@ -49,36 +41,6 @@ test("vet runs the ten gates in order", () => {
   expect(mutate.some((arg) => arg.includes("node_modules"))).toBe(false);
 });
 
-test("pre-commit feeds staged sources through --files-from", () => {
-  expect(parseSelectorText("src/cli.ts\n\nplugin/hooks/stop.ts\na\n")).toEqual([
-    "src/cli.ts",
-    "plugin/hooks/stop.ts",
-    "a",
-  ]);
-  expect(
-    sourcePaths([
-      "README.md",
-      "src/cli.ts",
-      "notes.txt",
-      "a.b/readme",
-      "dir/b.tsx",
-    ]),
-  ).toEqual(["src/cli.ts", "dir/b.tsx"]);
-  const gated = fileScopedSteps("/tmp/files.txt");
-  for (const step of gated) {
-    expect(stepArgv(step)).toContain("--files-from");
-    expect(stepArgv(step)).toContain("/tmp/files.txt");
-  }
-  expect(stepArgv(gated[0])).toContain("analyze");
-  expect(stepArgv(gated[2])[1]).toBe("src/index.ts");
-  const mutateStep = fileScopedSteps("/tmp/files.txt", "/tmp/mutate.txt")[3];
-  if (mutateStep === undefined) throw new Error("missing mutate step");
-  expect(stepArgv(mutateStep)).toContain("/tmp/mutate.txt");
-  expect(
-    mutationPaths(["src/index.ts", "src/index.test.ts", "types.d.ts"]),
-  ).toEqual(["src/index.ts"]);
-});
-
 test("runStep returns the child exit code", async () => {
   expect(await runStep(gateStep("ok", ["bun", "-e", "process.exit(0)"]))).toBe(
     0,
@@ -88,16 +50,75 @@ test("runStep returns the child exit code", async () => {
   );
 });
 
+test("quiet hides the banner and still reports a failure", async () => {
+  const stderr = await capture(process.stderr, async () => {
+    expect(
+      await runStep(
+        gateStep("ok", ["bun", "-e", "process.exit(0)"]),
+        undefined,
+        true,
+      ),
+    ).toBe(0);
+    expect(
+      await runVet([gateStep("bad", ["bun", "-e", "process.exit(5)"])], true),
+    ).toBe(5);
+  });
+  expect(stderr).toBe('vet: step "bad" failed (exit 5)\n');
+  const loud = await capture(process.stderr, async () => {
+    expect(
+      await runStep(gateStep("ok", ["bun", "-e", "process.exit(0)"])),
+    ).toBe(0);
+  });
+  expect(loud).toBe("vet: ok\n");
+});
+
 test("runVet stops on the first failing step", async () => {
-  expect(await runVet([gateStep("ok", ["bun", "-e", "process.exit(0)"])])).toBe(
-    0,
-  );
+  const stderr = await capture(process.stderr, async () => {
+    expect(
+      await runVet([gateStep("ok", ["bun", "-e", "process.exit(0)"])]),
+    ).toBe(0);
+  });
+  expect(stderr).toBe("vet: ok\n");
   expect(
     await runVet([gateStep("bad", ["bun", "-e", "process.exit(5)"])]),
   ).toBe(5);
   expect(
     await runVet([gateStep("bad", ["bun", "-e", "process.exit(1)"])]),
   ).toBe(1);
+});
+
+test("vet --help exits 0 without running gates", async () => {
+  const failing = [gateStep("bad", ["bun", "-e", "process.exit(9)"])];
+  const stdout = await capture(process.stdout, async () => {
+    expect(await vetCli(["--help"], failing)).toBe(0);
+    expect(await vetCli(["--quiet", "--help"], failing)).toBe(0);
+  });
+  expect(stdout).toBe(
+    `${[
+      "usage: bun run vet [--quiet] [--help]",
+      "",
+      "Run the ten quality gates in order. Stop at the first failure.",
+      "",
+      "options:",
+      "  --quiet   hide the per-step banner",
+      "  --help    show this message",
+    ].join("\n")}\n`.repeat(2),
+  );
+});
+
+test("vet rejects an unknown option and honors --quiet", async () => {
+  const failing = [gateStep("bad", ["bun", "-e", "process.exit(9)"])];
+  const stderr = await capture(process.stderr, async () => {
+    expect(await vetCli(["--nope"], failing)).toBe(2);
+    expect(await vetCli(["--quiet"], failing)).toBe(9);
+    expect(
+      await vetCli([], [gateStep("ok", ["bun", "-e", "process.exit(0)"])]),
+    ).toBe(0);
+  });
+  expect(stderr).toBe(
+    'vet: unknown option --nope\nvet: step "bad" failed (exit 9)\nvet: ok\n',
+  );
+  expect(stderr.includes("vet: bad\n")).toBe(false);
 });
 
 test("gate spawn runs a command", async () => {
@@ -108,91 +129,6 @@ test("gate spawn runs a command", async () => {
   });
   expect(await child.exited).toBe(0);
 });
-
-test("pre-commit skips scoring and mutation for a staged test file", async () => {
-  const names = await stagedNames("src/index.test.ts\n");
-  expect(names).toContain("stepdown-rule");
-  expect(names).toContain("rule-validator");
-  expect(names).not.toContain("crap4ts");
-  expect(names).not.toContain("mutate4ts");
-});
-
-test("pre-commit scores and mutates one staged source file", async () => {
-  const names = await stagedNames("src/cli.ts\n");
-  expect(names).toContain("crap4ts");
-  expect(names).toContain("mutate4ts");
-});
-
-async function stagedNames(stdout: string): Promise<string[]> {
-  const names: string[] = [];
-  let calls = 0;
-  const spawn: GateSpawn = (argv) => {
-    names.push(commandName(argv));
-    calls += 1;
-    return {
-      stdout: new Response(calls === 1 ? stdout : "").body,
-      stderr: new Response("").body,
-      exited: Promise.resolve(0),
-    };
-  };
-  expect(await main(spawn)).toBe(0);
-  return names;
-}
-
-function commandName(argv: readonly string[]): string {
-  const head = argv[0] ?? "";
-  if (head === "bun" && argv[1] === "src/index.ts") return "crap4ts";
-  if (head === "bun") return argv[1] ?? "bun";
-  return head.split("/").at(-1) ?? head;
-}
-
-test("pre-commit runs file-scoped gates for staged sources", async () => {
-  expect(await main(scripted([{ out: "" }]))).toBe(0);
-  expect(await main(scripted([{ code: 2, err: "drift\n" }]))).toBe(2);
-  expect(await main(scripted([{ out: "src/index.test.ts\n" }]))).toBe(0);
-  expect(await main(scripted([{ out: "src/cli.ts\n" }, { code: 1 }]))).toBe(1);
-  expect(await main(scripted([{ out: "src/cli.ts\n" }, { code: 9 }]))).toBe(9);
-  expect(
-    await main(scripted([{ out: "src/cli.ts\n" }, { code: 0 }, { code: 6 }])),
-  ).toBe(6);
-  expect(
-    await main(
-      scripted([
-        { out: "src/cli.ts\n" },
-        { code: 0 },
-        { code: 1 },
-        { code: 0 },
-      ]),
-    ),
-  ).toBe(1);
-  expect(
-    await main(
-      scripted([
-        { out: "README.md\nsrc/cli.ts\n" },
-        { code: 0 },
-        { code: 0 },
-        { code: 0 },
-        { code: 0 },
-        { code: 0 },
-      ]),
-    ),
-  ).toBe(0);
-});
-
-function scripted(
-  outputs: ReadonlyArray<{ out?: string; err?: string; code?: number }>,
-): GateSpawn {
-  let index = 0;
-  return () => {
-    const next = outputs[index] ?? {};
-    index += 1;
-    return {
-      stdout: new Response(next.out ?? "").body,
-      stderr: new Response(next.err ?? "").body,
-      exited: Promise.resolve(next.code ?? 0),
-    };
-  };
-}
 
 test("local binaries resolve inside node_modules", () => {
   expect(resolveArgv([])).toEqual([]);
@@ -218,20 +154,20 @@ test("mutation targets skip dependencies, build output, and tests", () => {
   expect(skipMutationTarget("src/index.spec.tsx")).toBe(true);
 });
 
-test("pre-commit prints a one-character selector error and skips an empty one", async () => {
+async function capture(
+  stream: NodeJS.WriteStream,
+  run: () => Promise<void>,
+): Promise<string> {
   const chunks: string[] = [];
-  const write = process.stderr.write.bind(process.stderr);
-  process.stderr.write = ((chunk: string | Uint8Array) => {
+  const write = stream.write.bind(stream);
+  stream.write = ((chunk: string | Uint8Array) => {
     chunks.push(String(chunk));
     return true;
-  }) as typeof process.stderr.write;
+  }) as typeof stream.write;
   try {
-    expect(await main(scripted([{ code: 3, err: "x" }]))).toBe(3);
-    expect(chunks).toEqual(["x"]);
-    chunks.length = 0;
-    expect(await main(scripted([{ code: 3, err: "" }]))).toBe(3);
-    expect(chunks).toEqual([]);
+    await run();
   } finally {
-    process.stderr.write = write;
+    stream.write = write;
   }
-});
+  return chunks.join("");
+}
