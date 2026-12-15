@@ -142,10 +142,14 @@ function unquote(value: string): string {
 }
 
 export async function bunVet(argv: readonly string[]): Promise<number> {
+  const env = { ...process.env };
+  for (const key of Object.keys(env))
+    if (key.startsWith("GIT_")) delete env[key];
   const proc = Bun.spawn([...argv], {
     stdin: "ignore",
     stdout: "inherit",
     stderr: "inherit",
+    env,
   });
   return proc.exited;
 }
