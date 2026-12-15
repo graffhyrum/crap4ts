@@ -1,5 +1,11 @@
 # @graffhyrum/crap4ts
 
+## 2.2.1
+
+### Patch Changes
+
+- 1d25979: Document the standalone install path, run the score script through the local gate runner, and ship the ten-step `bun run vet` gate with a Bun pre-commit hook.
+
 ## 2.2.0
 
 ### Minor Changes
