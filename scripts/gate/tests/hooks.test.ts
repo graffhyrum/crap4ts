@@ -10,6 +10,7 @@ import {
   isFullHook,
   runFullHook,
 } from "../hooks";
+import { captureStderr, clock } from "./gate-test.fixtures";
 
 test("appendMetric writes one JSON object per line", async () => {
   expect(METRICS_PATH).toBe(".vet-metrics.jsonl");
@@ -105,7 +106,7 @@ test("full hooks record vet and reject other names", async () => {
     durationMs: 3,
     exitCode: 7,
   });
-  const stderr = await capture(async () => {
+  const stderr = await captureStderr(async () => {
     expect(
       await fullHookMain(
         ["pre-commit"],
@@ -130,28 +131,3 @@ test("bunVet returns the child exit code", async () => {
   expect(await bunVet(["bun", "-e", "process.exit(0)"])).toBe(0);
   expect(await bunVet(["bun", "-e", "process.exit(3)"])).toBe(3);
 });
-
-function clock(times: readonly number[]): () => number {
-  let index = 0;
-  return () => {
-    const value = times[index];
-    index += 1;
-    if (value === undefined) throw new Error("clock exhausted");
-    return value;
-  };
-}
-
-async function capture(run: () => Promise<void>): Promise<string> {
-  const chunks: string[] = [];
-  const write = process.stderr.write.bind(process.stderr);
-  process.stderr.write = ((chunk: string | Uint8Array) => {
-    chunks.push(String(chunk));
-    return true;
-  }) as typeof process.stderr.write;
-  try {
-    await run();
-  } finally {
-    process.stderr.write = write;
-  }
-  return chunks.join("");
-}
