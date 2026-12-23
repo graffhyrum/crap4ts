@@ -10,7 +10,7 @@ import {
   isFullHook,
   runFullHook,
 } from "../hooks";
-import { captureStderr, clock } from "./gate-test.fixtures";
+import { captureStderr, clock } from "./fixtures";
 
 test("appendMetric writes one JSON object per line", async () => {
   expect(METRICS_PATH).toBe(".vet-metrics.jsonl");

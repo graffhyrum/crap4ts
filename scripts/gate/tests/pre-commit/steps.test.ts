@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
-import { partialStageMessage, partialStagePaths } from "../hooks";
+import { partialStageMessage, partialStagePaths } from "../../hooks";
 import {
   bunGateSpawn,
   errorText,
   fileScopedSteps,
   sourcePaths,
-} from "../pre-commit";
-import { stepAt, stepArgv, stepLabel } from "./pre-commit.fixtures";
+} from "../../pre-commit";
+import { stepAt, stepArgv, stepLabel } from "./fixtures";
 
 const SOURCE_EXT = [
   ".ts",

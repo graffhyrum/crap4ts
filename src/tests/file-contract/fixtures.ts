@@ -2,7 +2,6 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, beforeEach } from "bun:test";
-import type { QualityReport } from "../../contract/types";
 
 export const CLI = [
   process.execPath,
@@ -114,40 +113,4 @@ export async function writeCoverage(
     path.join(dir, "coverage/coverage-final.json"),
     `${JSON.stringify(cov, null, 2)}\n`,
   );
-}
-
-export type RunResult = {
-  exit: number;
-  stdout: string;
-  stderr: string;
-  report?: QualityReport;
-};
-
-export async function runIn(
-  dir: string,
-  argv: string[],
-  stdin: string = "",
-): Promise<RunResult> {
-  const proc = Bun.spawn(argv, {
-    cwd: dir,
-    stdin: new Blob([stdin]),
-    stdout: "pipe",
-    stderr: "pipe",
-    env: process.env,
-  });
-  const [stdout, stderr, exit] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  const report = parseReport(stdout);
-  return { exit, stdout, stderr, report };
-}
-
-function parseReport(stdout: string): QualityReport | undefined {
-  const line = stdout
-    .split("\n")
-    .find((l) => l.startsWith("{") && l.includes("ts-quality/quality-report"));
-  if (!line) return undefined;
-  return JSON.parse(line) as QualityReport;
 }

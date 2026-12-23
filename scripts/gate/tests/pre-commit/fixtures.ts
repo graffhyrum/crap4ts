@@ -1,9 +1,9 @@
 import { expect } from "bun:test";
-import type { PreCommitMetric } from "../hooks";
-import { main } from "../pre-commit";
-import type { GateSpawn, Step } from "../run";
-import { stepArgv, stepLabel } from "../run";
-import { clock } from "./gate-test.fixtures";
+import type { PreCommitMetric } from "../../hooks";
+import { main } from "../../pre-commit";
+import type { GateSpawn, Step } from "../../run";
+import { stepArgv, stepLabel } from "../../run";
+import { clock } from "../fixtures";
 
 export function stepAt(steps: readonly Step[], index: number): Step {
   const step = steps[index];

@@ -1,16 +1,16 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { expect, test } from "bun:test";
-import type { PreCommitMetric } from "../hooks";
-import { main } from "../pre-commit";
-import { clock } from "./gate-test.fixtures";
+import type { PreCommitMetric } from "../../hooks";
+import { main } from "../../pre-commit";
+import { clock } from "../fixtures";
 import {
   commandName,
   failingStep,
   recorded,
   scripted,
   selection,
-} from "./pre-commit.fixtures";
+} from "./fixtures";
 
 test("pre-commit checks staged sources and deletes the file lists", async () => {
   let filesPath = "";

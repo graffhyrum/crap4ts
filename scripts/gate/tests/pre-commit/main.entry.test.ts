@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import type { PreCommitMetric } from "../hooks";
-import { partialStageMessage } from "../hooks";
-import { main } from "../pre-commit";
-import { captureStderr, captureStdout, clock } from "./gate-test.fixtures";
-import { recorded, scripted, selection } from "./pre-commit.fixtures";
+import type { PreCommitMetric } from "../../hooks";
+import { partialStageMessage } from "../../hooks";
+import { main } from "../../pre-commit";
+import { captureStderr, captureStdout, clock } from "../fixtures";
+import { recorded, scripted, selection } from "./fixtures";
 
 test("pre-commit exits 0 when nothing is staged", async () => {
   const seen: string[][] = [];

@@ -1,16 +1,145 @@
 import path from "node:path";
 import { writeFile } from "node:fs/promises";
 import { describe, expect, test } from "bun:test";
+import type { QualityReport } from "../../contract/types";
 import {
   CLI,
   DIRTY_SOURCE,
-  runIn,
   seedFlaggedTree,
+  seedManyFiles,
   useFileContractProject,
   writeCoverage,
 } from "./fixtures";
 
 useFileContractProject();
+
+describe("file-list contract selection", () => {
+  test("empty --files-from equals full scan", async () => {
+    const { dir } = await seedFlaggedTree();
+    const full = await runIn(dir, [
+      ...CLI,
+      "-c",
+      "coverage/coverage-final.json",
+      "--report",
+      "json",
+    ]);
+    const empty = await runIn(
+      dir,
+      [
+        ...CLI,
+        "-c",
+        "coverage/coverage-final.json",
+        "--report",
+        "json",
+        "--files-from",
+        "-",
+      ],
+      "",
+    );
+    expect(empty.exit).toBe(full.exit);
+    expect(empty.report?.totals).toEqual(full.report?.totals);
+  });
+
+  test("scoped clean file does not report dirty siblings", async () => {
+    const { dir } = await seedFlaggedTree();
+    const result = await runIn(dir, [
+      ...CLI,
+      "-c",
+      "coverage/coverage-final.json",
+      "--report",
+      "json",
+      "--files",
+      "src/clean.ts",
+    ]);
+    expect(result.exit).toBe(0);
+    expect(result.report?.files.map((f: { path: string }) => f.path)).toEqual([
+      "src/clean.ts",
+    ]);
+    expect(result.report?.totals.failed).toBe(0);
+  });
+
+  test("scoped dirty file fails without the other dirty file", async () => {
+    const { dir } = await seedFlaggedTree();
+    const result = await runIn(dir, [
+      ...CLI,
+      "-c",
+      "coverage/coverage-final.json",
+      "--report",
+      "json",
+      "--files",
+      "src/dirty-a.ts",
+    ]);
+    expect(result.exit).toBe(1);
+    expect(result.report?.totals.failed).toBe(1);
+    expect(
+      result.report?.files.some(
+        (f: { path: string }) => f.path === "src/dirty-b.ts",
+      ),
+    ).toBe(false);
+  });
+
+  test("2000 stdin paths filters extensions and missing files", async () => {
+    const { dir } = await seedManyFiles(1998);
+    const lines = [
+      ...Array.from({ length: 1998 }, (_, i) => `src/file-${i}.ts`),
+      "src/missing.ts",
+      "README.md",
+    ];
+    const scopedOne = await runIn(dir, [
+      ...CLI,
+      "-c",
+      "coverage/coverage-final.json",
+      "--report",
+      "json",
+      "--files",
+      "src/file-0.ts",
+    ]);
+    const bulk = await runIn(
+      dir,
+      [
+        ...CLI,
+        "-c",
+        "coverage/coverage-final.json",
+        "--report",
+        "json",
+        "--files-from",
+        "-",
+      ],
+      `${lines.join("\n")}\n`,
+    );
+    expect(bulk.report?.files.length).toBe(1998);
+    expect(bulk.exit).toBe(scopedOne.exit);
+  });
+
+  test("missing-only list exits 0 with files []", async () => {
+    const { dir } = await seedFlaggedTree();
+    const result = await runIn(dir, [
+      ...CLI,
+      "-c",
+      "coverage/coverage-final.json",
+      "--report",
+      "json",
+      "--files",
+      "src/missing.ts",
+    ]);
+    expect(result.exit).toBe(0);
+    expect(result.report?.files).toEqual([]);
+  });
+
+  test("unlisted dirty file does not fail scoped run", async () => {
+    const { dir } = await seedFlaggedTree();
+    const result = await runIn(dir, [
+      ...CLI,
+      "-c",
+      "coverage/coverage-final.json",
+      "--report",
+      "json",
+      "--files",
+      "src/clean.ts",
+    ]);
+    expect(result.exit).toBe(0);
+  });
+});
 
 describe("file-list contract baseline", () => {
   test("shrink-only baseline respects stored counts", async () => {
@@ -148,3 +277,39 @@ describe("file-list contract baseline", () => {
     expect(result.exit).toBe(0);
   });
 });
+
+type RunResult = {
+  exit: number;
+  stdout: string;
+  stderr: string;
+  report?: QualityReport;
+};
+
+async function runIn(
+  dir: string,
+  argv: string[],
+  stdin: string = "",
+): Promise<RunResult> {
+  const proc = Bun.spawn(argv, {
+    cwd: dir,
+    stdin: new Blob([stdin]),
+    stdout: "pipe",
+    stderr: "pipe",
+    env: process.env,
+  });
+  const [stdout, stderr, exit] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  const report = parseReport(stdout);
+  return { exit, stdout, stderr, report };
+}
+
+function parseReport(stdout: string): QualityReport | undefined {
+  const line = stdout
+    .split("\n")
+    .find((l) => l.startsWith("{") && l.includes("ts-quality/quality-report"));
+  if (!line) return undefined;
+  return JSON.parse(line) as QualityReport;
+}
