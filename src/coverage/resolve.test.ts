@@ -1,14 +1,12 @@
 import { test, expect, describe } from "bun:test";
 import { parseCoverage } from "./resolve";
-import fs from "fs";
-import path from "path";
+import path from "node:path";
 
 describe("coverage format detection", () => {
   test("detects istanbul from JSON content", async () => {
-    const content = fs.readFileSync(
+    const content = await Bun.file(
       path.resolve("test/fixtures/coverage-istanbul.json"),
-      "utf-8",
-    );
+    ).text();
     const result = await parseCoverage(
       content,
       "coverage-final.json",
@@ -88,10 +86,9 @@ describe("coverage format detection", () => {
   });
 
   test("respects explicit format override", async () => {
-    const content = fs.readFileSync(
+    const content = await Bun.file(
       path.resolve("test/fixtures/coverage-istanbul.json"),
-      "utf-8",
-    );
+    ).text();
     const result = await parseCoverage(content, "data.json", "istanbul");
     expect(result).toHaveLength(1);
   });

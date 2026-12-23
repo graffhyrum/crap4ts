@@ -1,14 +1,12 @@
 import { test, expect, describe } from "bun:test";
 import { parseLcov } from "./lcov";
-import fs from "fs";
-import path from "path";
+import path from "node:path";
 
 describe("LCOV parser", () => {
-  test("parses lcov fixture", () => {
-    const content = fs.readFileSync(
+  test("parses lcov fixture", async () => {
+    const content = await Bun.file(
       path.resolve("test/fixtures/coverage.lcov"),
-      "utf-8",
-    );
+    ).text();
     const result = parseLcov(content);
     expect(result).toHaveLength(1);
     expect(result[0].filePath).toBe("test/fixtures/simple.ts");

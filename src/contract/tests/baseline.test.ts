@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { BaselineDocument, RenamePair } from "../types";
 import {
@@ -54,7 +54,7 @@ describe("baseline file-contract", () => {
       const file = path.join(dir, "base.json");
       const doc = baselineDoc({ "src/a.ts": 1 });
       const text = serializeBaseline(doc);
-      await writeFile(file, text);
+      await Bun.write(file, text);
       await writeBaselineIfChanged(file, doc);
       expect(await Bun.file(file).text()).toBe(text);
     } finally {
@@ -67,7 +67,7 @@ describe("baseline file-contract", () => {
     try {
       const file = path.join(dir, ".quality/crap4ts-baseline.json");
       await mkdir(path.dirname(file), { recursive: true });
-      await writeFile(
+      await Bun.write(
         file,
         `${serializeBaseline(baselineDoc({ "src/a.ts": 2 }))}\n`,
       );
@@ -134,8 +134,8 @@ describe("baseline file-contract", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-rename-sort-"));
     try {
       process.chdir(dir);
-      await writeFile("a2.ts", "export const a = 1;\n");
-      await writeFile("z2.ts", "export const z = 1;\n");
+      await Bun.write("a2.ts", "export const a = 1;\n");
+      await Bun.write("z2.ts", "export const z = 1;\n");
       const moved = await applyRenamesInMemory(
         baselineDoc({ "z.ts": 3, "a.ts": 1 }),
         [rename("z.ts", "z2.ts"), rename("a.ts", "a2.ts")],
@@ -152,8 +152,8 @@ describe("baseline file-contract", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-rename-chain-"));
     try {
       process.chdir(dir);
-      await writeFile("b.ts", "export const b = 1;\n");
-      await writeFile("c.ts", "export const c = 1;\n");
+      await Bun.write("b.ts", "export const b = 1;\n");
+      await Bun.write("c.ts", "export const c = 1;\n");
       const moved = await applyRenamesInMemory(
         baselineDoc({ "a.ts": 1, "b.ts": 2 }),
         [rename("a.ts", "b.ts"), rename("b.ts", "c.ts")],
@@ -169,7 +169,7 @@ describe("baseline file-contract", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-rename-"));
     try {
       const target = path.join(dir, "new.ts");
-      await writeFile(target, "export const x = 1;\n");
+      await Bun.write(target, "export const x = 1;\n");
       const cwd = process.cwd();
       process.chdir(dir);
       const moved = await applyRenamesInMemory(baselineDoc({ "old.ts": 2 }), [
@@ -219,9 +219,9 @@ describe("baseline file-contract", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-baseline-bad-"));
     try {
       const file = path.join(dir, "bad.json");
-      await writeFile(file, "not json");
+      await Bun.write(file, "not json");
       await expect(readBaselineFile(file)).rejects.toThrow("invalid JSON");
-      await writeFile(file, "null");
+      await Bun.write(file, "null");
       await expect(readBaselineFile(file)).rejects.toThrow("invalid shape");
       expect(() =>
         parseBaselineText(JSON.stringify({ version: 1, files: null })),
@@ -229,23 +229,23 @@ describe("baseline file-contract", () => {
       expect(() =>
         parseBaselineText(JSON.stringify({ version: 1, files: 1 })),
       ).toThrow("invalid files map");
-      await writeFile(file, `${JSON.stringify({ version: 2, files: {} })}\n`);
+      await Bun.write(file, `${JSON.stringify({ version: 2, files: {} })}\n`);
       await expect(readBaselineFile(file)).rejects.toThrow(
         "unsupported version",
       );
-      await writeFile(file, `${JSON.stringify({ version: 1, files: [] })}\n`);
+      await Bun.write(file, `${JSON.stringify({ version: 1, files: [] })}\n`);
       await expect(readBaselineFile(file)).rejects.toThrow("invalid files map");
-      await writeFile(
+      await Bun.write(
         file,
         `${JSON.stringify(baselineDoc({ "src/a.ts": -1 }))}\n`,
       );
       await expect(readBaselineFile(file)).rejects.toThrow("invalid count");
-      await writeFile(
+      await Bun.write(
         file,
         `${JSON.stringify(baselineDoc({ "src/a.ts": 1.5 }))}\n`,
       );
       await expect(readBaselineFile(file)).rejects.toThrow("invalid count");
-      await writeFile(file, `${JSON.stringify(baselineDoc({ "": 1 }))}\n`);
+      await Bun.write(file, `${JSON.stringify(baselineDoc({ "": 1 }))}\n`);
       await expect(readBaselineFile(file)).rejects.toThrow("invalid key");
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -264,7 +264,7 @@ describe("baseline file-contract", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-assert-"));
     try {
       const file = path.join(dir, "base.json");
-      await writeFile(
+      await Bun.write(
         file,
         `${serializeBaseline(baselineDoc({ "a.ts": 1 }))}\n`,
       );
@@ -283,7 +283,7 @@ describe("baseline file-contract", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-assert-absent-"));
     try {
       const file = path.join(dir, "base.json");
-      await writeFile(file, "{}");
+      await Bun.write(file, "{}");
       await expect(assertBaselineAbsent(file)).rejects.toThrow(
         "already exists",
       );

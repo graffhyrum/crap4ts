@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import type { FileSystem } from "../../detect/types";
@@ -127,7 +127,7 @@ export async function withTempProject(
     for (const [name, text] of Object.entries(files)) {
       const dest = path.join(dir, name);
       await mkdir(path.dirname(dest), { recursive: true });
-      await writeFile(dest, text);
+      await Bun.write(dest, text);
     }
     process.chdir(dir);
     await run();
@@ -168,7 +168,7 @@ export async function seedDirtyProjectTree(
   hits: Record<string, number>,
 ): Promise<void> {
   await mkdir(path.join(dir, "src"), { recursive: true });
-  await writeFile(path.join(dir, "src/dirty-a.ts"), DIRTY_SOURCE);
+  await Bun.write(path.join(dir, "src/dirty-a.ts"), DIRTY_SOURCE);
   await writeIstanbulCoverageJson(dir, hits);
 }
 
@@ -177,7 +177,7 @@ export async function writeIstanbulCoverageJson(
   fileHits: Record<string, number>,
 ): Promise<void> {
   await mkdir(path.join(rootDir, "coverage"), { recursive: true });
-  await writeFile(
+  await Bun.write(
     path.join(rootDir, "coverage/coverage-final.json"),
     JSON.stringify(stubIstanbulCoverage(fileHits)),
   );

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, beforeEach } from "bun:test";
@@ -47,9 +47,9 @@ export function useFileContractProject(): void {
 export async function seedFlaggedTree(): Promise<Project> {
   if (project === null) throw new Error("missing project");
   const dir = project.dir;
-  await writeFile(path.join(dir, "src/clean.ts"), CLEAN_SOURCE);
-  await writeFile(path.join(dir, "src/dirty-a.ts"), DIRTY_SOURCE);
-  await writeFile(path.join(dir, "src/dirty-b.ts"), DIRTY_SOURCE);
+  await Bun.write(path.join(dir, "src/clean.ts"), CLEAN_SOURCE);
+  await Bun.write(path.join(dir, "src/dirty-a.ts"), DIRTY_SOURCE);
+  await Bun.write(path.join(dir, "src/dirty-b.ts"), DIRTY_SOURCE);
   await writeCoverage(
     dir,
     ["src/clean.ts", "src/dirty-a.ts", "src/dirty-b.ts"],
@@ -70,7 +70,7 @@ export async function seedManyFiles(count: number): Promise<Project> {
   for (let i = 0; i < count; i++) {
     const rel = `src/file-${i}.ts`;
     files.push(rel);
-    await writeFile(path.join(dir, rel), CLEAN_SOURCE);
+    await Bun.write(path.join(dir, rel), CLEAN_SOURCE);
     hits[rel] = 1;
   }
   await writeCoverage(dir, files, hits);
@@ -109,7 +109,7 @@ export async function writeCoverage(
     };
   }
   await mkdir(path.join(dir, "coverage"), { recursive: true });
-  await writeFile(
+  await Bun.write(
     path.join(dir, "coverage/coverage-final.json"),
     `${JSON.stringify(cov, null, 2)}\n`,
   );

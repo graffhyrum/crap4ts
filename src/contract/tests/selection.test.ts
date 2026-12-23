@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "bun:test";
@@ -18,9 +18,9 @@ describe("resolveSelectionMode", () => {
     const prev = process.cwd();
     try {
       await mkdir(path.join(dir, "src"), { recursive: true });
-      await writeFile(path.join(dir, "src/keep.ts"), "export const x = 1;\n");
-      await writeFile(path.join(dir, ".gitignore"), "src/ignored.ts\n");
-      await writeFile(
+      await Bun.write(path.join(dir, "src/keep.ts"), "export const x = 1;\n");
+      await Bun.write(path.join(dir, ".gitignore"), "src/ignored.ts\n");
+      await Bun.write(
         path.join(dir, "src/ignored.ts"),
         "export const y = 1;\n",
       );

@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { expect, test } from "bun:test";
 import type { PreCommitMetric } from "../../hooks";
@@ -17,6 +16,7 @@ test("pre-commit checks staged sources and deletes the file lists", async () => 
   let renamesPath = "";
   let filesBody = "";
   let renamesBody = "";
+  let listReads = Promise.resolve();
   const seen: string[][] = [];
   const spawn = scripted(
     [
@@ -40,10 +40,15 @@ test("pre-commit checks staged sources and deletes the file lists", async () => 
       const filesAt = argv.indexOf("--files-from");
       if (filesAt === -1) return;
       filesPath = argv[filesAt + 1] ?? "";
-      filesBody = readFileSync(filesPath, "utf8");
       const renamesAt = argv.indexOf("--renames-from");
       renamesPath = argv[renamesAt + 1] ?? "";
-      renamesBody = readFileSync(renamesPath, "utf8");
+      listReads = Promise.all([
+        Bun.file(filesPath).text(),
+        Bun.file(renamesPath).text(),
+      ]).then(([files, renames]) => {
+        filesBody = files;
+        renamesBody = renames;
+      });
     },
   );
   const records: PreCommitMetric[] = [];
@@ -56,11 +61,12 @@ test("pre-commit checks staged sources and deletes the file lists", async () => 
       clock([10, 25]),
     ),
   ).toBe(0);
+  await listReads;
   expect(filesBody).toBe("src/cli.ts\n");
   expect(renamesBody).toBe("src/old.ts\tsrc/cli.ts\nsrc/a.ts\tsrc/b.ts\n");
-  expect(existsSync(filesPath)).toBe(false);
-  expect(existsSync(dirname(filesPath))).toBe(false);
-  expect(existsSync(renamesPath)).toBe(false);
+  expect(await Bun.file(filesPath).exists()).toBe(false);
+  expect(await Bun.file(dirname(filesPath)).exists()).toBe(false);
+  expect(await Bun.file(renamesPath).exists()).toBe(false);
   expect(records[0]).toEqual(recorded(25, 10, 2, 0, null));
   expect(seen.map(commandName)).toEqual([
     "git",
@@ -68,7 +74,7 @@ test("pre-commit checks staged sources and deletes the file lists", async () => 
     "fmt",
     "oxlint",
     "stepdown-rule",
-    "rule-validator",
+    "lint",
   ]);
 });
 

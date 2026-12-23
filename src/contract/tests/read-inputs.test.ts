@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import {
   parsePathLines,
@@ -36,7 +36,7 @@ describe("read-inputs", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-nul-"));
     try {
       const file = path.join(dir, "paths.txt");
-      await writeFile(file, "src/a.ts\0\n");
+      await Bun.write(file, "src/a.ts\0\n");
       await expect(readPathLines(file, "--files-from")).rejects.toThrow(
         "contains NUL",
       );
@@ -49,7 +49,7 @@ describe("read-inputs", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-read-"));
     try {
       const file = path.join(dir, "paths.txt");
-      await writeFile(file, "src/a.ts\r\n\nsrc/b.ts\n");
+      await Bun.write(file, "src/a.ts\r\n\nsrc/b.ts\n");
       expect(await readPathLines(file, "--files-from")).toEqual([
         "src/a.ts",
         "src/b.ts",
@@ -63,7 +63,7 @@ describe("read-inputs", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-renames-"));
     try {
       const file = path.join(dir, "renames.txt");
-      await writeFile(file, "old.ts\tnew.ts\n");
+      await Bun.write(file, "old.ts\tnew.ts\n");
       const pairs = await readRenamePairs(file, "--renames-from");
       expect(pairs.map((pair) => [pair.from, pair.to])).toEqual([
         ["old.ts", "new.ts"],
@@ -95,7 +95,7 @@ describe("read-inputs", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-renames-bad-"));
     try {
       const file = path.join(dir, "renames.txt");
-      await writeFile(file, "broken-line\n");
+      await Bun.write(file, "broken-line\n");
       await expect(readRenamePairs(file, "--renames-from")).rejects.toThrow(
         UsageError,
       );

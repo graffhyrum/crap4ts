@@ -1,5 +1,4 @@
 import path from "node:path";
-import { writeFile } from "node:fs/promises";
 import { describe, expect, test } from "bun:test";
 import type { QualityReport } from "../../contract/types";
 import {
@@ -144,7 +143,7 @@ describe("file-list contract selection", () => {
 describe("file-list contract baseline", () => {
   test("shrink-only baseline respects stored counts", async () => {
     const { dir } = await seedFlaggedTree();
-    await writeFile(
+    await Bun.write(
       path.join(dir, ".quality/crap4ts-baseline.json"),
       `${JSON.stringify({ version: 1, files: { "src/dirty-a.ts": 2 } }, null, 2)}\n`,
     );
@@ -161,7 +160,7 @@ describe("file-list contract baseline", () => {
     expect(stillTwo.report?.files[0]?.violations).toBe(1);
     expect(stillTwo.report?.files[0]?.baseline).toBe(2);
     const tripleDirty = `${DIRTY_SOURCE}\n${DIRTY_SOURCE.replaceAll("dirtyValue", "dirtyValueB")}\n${DIRTY_SOURCE.replaceAll("dirtyValue", "dirtyValueC")}\n`;
-    await writeFile(path.join(dir, "src/dirty-a.ts"), tripleDirty);
+    await Bun.write(path.join(dir, "src/dirty-a.ts"), tripleDirty);
     await writeCoverage(dir, ["src/dirty-a.ts"], { "src/dirty-a.ts": 0 });
     const over = await runIn(dir, [
       ...CLI,
@@ -182,14 +181,14 @@ describe("file-list contract baseline", () => {
 
   test("rename carry via --renames-from", async () => {
     const { dir } = await seedFlaggedTree();
-    await writeFile(
+    await Bun.write(
       path.join(dir, ".quality/crap4ts-baseline.json"),
       `${JSON.stringify({ version: 1, files: { "old.ts": 2 } }, null, 2)}\n`,
     );
-    await writeFile(path.join(dir, "new.ts"), DIRTY_SOURCE);
+    await Bun.write(path.join(dir, "new.ts"), DIRTY_SOURCE);
     await writeCoverage(dir, ["new.ts"], { "new.ts": 0 });
     const mapPath = path.join(dir, "renames.txt");
-    await writeFile(mapPath, "old.ts\tnew.ts\n");
+    await Bun.write(mapPath, "old.ts\tnew.ts\n");
     const before = await runIn(dir, [
       ...CLI,
       "-c",
@@ -227,7 +226,7 @@ describe("file-list contract baseline", () => {
 
   test("--update-baseline shrinks on-disk count", async () => {
     const { dir } = await seedFlaggedTree();
-    await writeFile(
+    await Bun.write(
       path.join(dir, ".quality/crap4ts-baseline.json"),
       `${JSON.stringify({ version: 1, files: { "src/dirty-a.ts": 2 } }, null, 2)}\n`,
     );
@@ -240,7 +239,7 @@ describe("file-list contract baseline", () => {
   return x;
 }
 `;
-    await writeFile(path.join(dir, "src/dirty-a.ts"), oneViolationSource);
+    await Bun.write(path.join(dir, "src/dirty-a.ts"), oneViolationSource);
     await writeCoverage(dir, ["src/dirty-a.ts"], { "src/dirty-a.ts": 0 });
     const check = await runIn(dir, [
       ...CLI,
@@ -261,7 +260,7 @@ describe("file-list contract baseline", () => {
 
   test("baseline present ignores project-threshold for exit", async () => {
     const { dir } = await seedFlaggedTree();
-    await writeFile(
+    await Bun.write(
       path.join(dir, ".quality/crap4ts-baseline.json"),
       `${JSON.stringify({ version: 1, files: { "src/dirty-a.ts": 9, "src/dirty-b.ts": 9 } }, null, 2)}\n`,
     );

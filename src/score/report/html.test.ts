@@ -1,29 +1,6 @@
 import { test, expect, describe } from "bun:test";
 import { renderHtml } from "./html";
 import { FunctionCrap, ProjectSummary } from "../../engine/types";
-
-function fn(
-  name: string,
-  filePath: string,
-  startLine: number,
-  endLine: number,
-  complexity: number,
-  coverage: number | null,
-  crapScore: number,
-  isCrappy: boolean,
-): FunctionCrap {
-  return new FunctionCrap(
-    name,
-    filePath,
-    startLine,
-    endLine,
-    complexity,
-    coverage,
-    crapScore,
-    isCrappy,
-  );
-}
-
 const summary = new ProjectSummary(
   [
     fn("foo", "a.ts", 1, 5, 10, 0, 110, true),
@@ -34,7 +11,6 @@ const summary = new ProjectSummary(
   50,
   true,
 );
-
 describe("html reporter", () => {
   test("produces valid HTML structure", () => {
     const output = renderHtml(summary);
@@ -43,36 +19,30 @@ describe("html reporter", () => {
     expect(output).toContain("<table");
     expect(output).toContain("</table>");
   });
-
   test("includes function names", () => {
     const output = renderHtml(summary);
     expect(output).toContain("foo");
     expect(output).toContain("bar");
   });
-
   test("marks crappy rows", () => {
     const output = renderHtml(summary);
     expect(output).toContain('class="crappy"');
     expect(output).toContain("CRAPPY");
   });
-
   test("shows N/A for null coverage", () => {
     const output = renderHtml(summary);
     expect(output).toContain("N/A");
   });
-
   test("includes sort script", () => {
     const output = renderHtml(summary);
     expect(output).toContain("sortTable");
   });
-
   test("shows 'Showing X of Y' when filtered", () => {
     const filtered = new ProjectSummary([summary.functions[0]], 5, 1, 20, true);
     const output = renderHtml(filtered);
     expect(output).toContain("Showing:");
     expect(output).toContain("1 of 5 functions");
   });
-
   test("shows empty message when no functions displayed", () => {
     const empty = new ProjectSummary([], 10, 0, 0, false);
     const output = renderHtml(empty);
@@ -82,7 +52,6 @@ describe("html reporter", () => {
     expect(output).toContain("0 of 10 functions");
     expect(output).toContain("PASS");
   });
-
   test("escapes HTML entities", () => {
     const xssSummary = new ProjectSummary(
       [fn('<script>alert("xss")</script>', "a.ts", 1, 1, 1, 1, 1, false)],
@@ -95,7 +64,6 @@ describe("html reporter", () => {
     expect(output).not.toContain('<script>alert("xss")</script>');
     expect(output).toContain("&lt;script&gt;");
   });
-
   test("renders styles, counts, and each coverage branch", () => {
     const output = renderHtml(
       new ProjectSummary(
@@ -126,3 +94,24 @@ describe("html reporter", () => {
     expect(output).toContain('class="warn">&#9888; no cov');
   });
 });
+function fn(
+  name: string,
+  filePath: string,
+  startLine: number,
+  endLine: number,
+  complexity: number,
+  coverage: number | null,
+  crapScore: number,
+  isCrappy: boolean,
+): FunctionCrap {
+  return new FunctionCrap(
+    name,
+    filePath,
+    startLine,
+    endLine,
+    complexity,
+    coverage,
+    crapScore,
+    isCrappy,
+  );
+}

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "bun:test";
@@ -70,7 +70,7 @@ describe("runPipeline baseline update", () => {
     console.error = (m?: unknown) => errors.push(String(m));
     try {
       await mkdir(path.join(dir, "coverage"), { recursive: true });
-      await writeFile(path.join(dir, "coverage/coverage-final.json"), "{}");
+      await Bun.write(path.join(dir, "coverage/coverage-final.json"), "{}");
       process.chdir(dir);
       const code = await runPipeline(
         pipelineConfig([["include", "nope/**/*.ts"]]),
@@ -90,8 +90,8 @@ describe("runPipeline baseline update", () => {
     try {
       await mkdir(path.join(dir, "src"), { recursive: true });
       await mkdir(path.join(dir, ".quality"), { recursive: true });
-      await writeFile(path.join(dir, "src/dirty-a.ts"), DIRTY_SOURCE);
-      await writeFile(
+      await Bun.write(path.join(dir, "src/dirty-a.ts"), DIRTY_SOURCE);
+      await Bun.write(
         path.join(dir, ".quality/crap4ts-baseline.json"),
         `${JSON.stringify({ version: 1, files: { "src/dirty-a.ts": 3 } }, null, 2)}\n`,
       );
@@ -118,14 +118,14 @@ describe("runPipeline baseline update", () => {
     try {
       await mkdir(path.join(dir, "src"), { recursive: true });
       await mkdir(path.join(dir, ".quality"), { recursive: true });
-      await writeFile(path.join(dir, "src/dirty-a.ts"), DIRTY_SOURCE);
-      await writeFile(path.join(dir, "src/renamed.ts"), DIRTY_SOURCE);
-      await writeFile(
+      await Bun.write(path.join(dir, "src/dirty-a.ts"), DIRTY_SOURCE);
+      await Bun.write(path.join(dir, "src/renamed.ts"), DIRTY_SOURCE);
+      await Bun.write(
         path.join(dir, ".quality/crap4ts-baseline.json"),
         `${JSON.stringify({ version: 1, files: { "src/dirty-a.ts": 3 } }, null, 2)}\n`,
       );
       await mkdir(path.join(dir, "coverage"), { recursive: true });
-      await writeFile(
+      await Bun.write(
         path.join(dir, "coverage/coverage-final.json"),
         JSON.stringify(
           stubIstanbulCoverage({

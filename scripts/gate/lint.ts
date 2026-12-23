@@ -1,4 +1,9 @@
+import { resolveArgv } from "./run";
+
 export const typeAwareFlag = "--type-aware";
+
+export const RULE_VALIDATOR_OXLINTRC =
+  "node_modules/@graffhyrum/rule-validator/lint/.oxlintrc.json";
 
 if (import.meta.main) process.exit(await lintCli());
 
@@ -25,8 +30,20 @@ export function oxlintArgv(argv: readonly string[]): string[] {
   ];
 }
 
+export function ruleValidatorArgv(paths: readonly string[]): string[] {
+  return [
+    "bun",
+    "lint",
+    "--no-script",
+    "--config",
+    RULE_VALIDATOR_OXLINTRC,
+    "--quiet",
+    ...paths,
+  ];
+}
+
 export function inheritSpawn(argv: string[]) {
-  return Bun.spawn(argv, {
+  return Bun.spawn(resolveArgv(argv), {
     stdout: "inherit",
     stderr: "inherit",
     stdin: "inherit",

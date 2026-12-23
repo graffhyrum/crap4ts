@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
@@ -72,7 +72,7 @@ describe("bun file io", () => {
       await expect(
         bunCopyFile(join(dir, "missing.txt"), join(destDir, "out.txt")),
       ).rejects.toThrow();
-      expect(existsSync(destDir)).toBe(false);
+      expect(await bunExists(destDir)).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -88,12 +88,14 @@ describe("bun file io", () => {
     }
   });
 
-  test("creates a directory", () => {
+  test("creates a directory", async () => {
     const dir = tempDir();
     const nested = join(dir, "a", "b");
+    const probe = join(nested, "probe.txt");
     try {
       bunMkdirp(nested);
-      expect(existsSync(nested)).toBe(true);
+      await bunWriteText(probe, "ok\n");
+      expect(await bunExists(probe)).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -101,10 +103,10 @@ describe("bun file io", () => {
 });
 
 describe("whichBun", () => {
-  test("finds bun on PATH", () => {
+  test("finds bun on PATH", async () => {
     const found = whichBun("bun");
     expect(found).not.toBeNull();
-    expect(existsSync(found ?? "")).toBe(true);
+    expect(await Bun.file(found ?? "").exists()).toBe(true);
   });
 
   test("uses the running executable when bun is not on PATH", () => {

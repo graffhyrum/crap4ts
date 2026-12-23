@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
 import { partialStageMessage, partialStagePaths } from "../../hooks";
+import { RULE_VALIDATOR_OXLINTRC } from "../../lint";
 import {
   bunGateSpawn,
   errorText,
   fileScopedSteps,
   sourcePaths,
 } from "../../pre-commit";
+import { gitWorkTreeAvailable } from "../fixtures";
 import { stepAt, stepArgv, stepLabel } from "./fixtures";
 
 const SOURCE_EXT = [
@@ -53,9 +55,13 @@ test("file-scoped gates check every format and source suffix", () => {
     "/tmp/files.txt",
   ]);
   expect(stepArgv(stepAt(gated, 3))).toEqual([
-    "rule-validator",
-    "--files-from",
-    "/tmp/files.txt",
+    "bun",
+    "lint",
+    "--no-script",
+    "--config",
+    RULE_VALIDATOR_OXLINTRC,
+    "--quiet",
+    ...sources,
   ]);
   const renamed = fileScopedSteps(
     ["src/b.ts"],
@@ -70,7 +76,7 @@ test("file-scoped gates check every format and source suffix", () => {
     "--renames-from",
     "/tmp/renames.txt",
   ]);
-  expect(stepArgv(stepAt(renamed, 3))).toContain("/tmp/renames.txt");
+  expect(stepArgv(stepAt(renamed, 3))[0]).toBe("bun");
   expect(
     fileScopedSteps(["README.md"], "/tmp/files.txt").map(stepLabel),
   ).toEqual(["fmt"]);
@@ -119,7 +125,17 @@ test("error text uses the message or the value", () => {
   expect(errorText(2)).toBe("2");
 });
 
+test("bunGateSpawn returns a child process handle", async () => {
+  const child = bunGateSpawn([process.execPath, "-e", "process.exit(0)"], {
+    stdout: "pipe",
+    stderr: "pipe",
+    stdin: "ignore",
+  });
+  expect(await child.exited).toBe(0);
+});
+
 test("bun gate spawn runs git", async () => {
+  if (!(await gitWorkTreeAvailable())) return;
   const child = bunGateSpawn(["git", "rev-parse", "--is-inside-work-tree"], {
     stdout: "pipe",
     stderr: "pipe",

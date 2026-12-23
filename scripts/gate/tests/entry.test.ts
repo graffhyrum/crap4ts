@@ -4,11 +4,17 @@ import {
   inheritSpawn,
   lintCli,
   oxlintArgv,
+  RULE_VALIDATOR_OXLINTRC,
   runLint,
   typeAwareFlag,
 } from "../lint";
 import { CRAP_ARGV } from "../vet";
 import { runScore, scoreArgv, scoreSpawn } from "../score";
+
+test("rule validator oxlint config points at the packaged rules", () => {
+  expect(RULE_VALIDATOR_OXLINTRC).toContain("@graffhyrum/rule-validator");
+  expect(RULE_VALIDATOR_OXLINTRC.endsWith(".oxlintrc.json")).toBe(true);
+});
 
 test("oxlint always receives the type-aware flag once", () => {
   expect(typeAwareFlag).toBe("--type-aware");
