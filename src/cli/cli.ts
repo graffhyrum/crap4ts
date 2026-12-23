@@ -2,9 +2,8 @@ import { parseArgs } from "node:util";
 import { DEFAULT_BASELINE_PATH } from "../contract/baseline/baseline";
 import { normalizeBaselineKey, UsageError } from "../contract/paths/path-key";
 import { readPathLines, readRenamePairs } from "../contract/read/inputs";
-import { assembleConfig } from "../engine/config/config-build";
+import { Config } from "../engine/config/config";
 import { FileTargeting } from "../engine/config/targeting";
-import type { Config } from "../engine/config/config";
 import { CrapError } from "../engine/types";
 
 export async function parseCli(argv: string[]): Promise<Config> {
@@ -63,7 +62,7 @@ function buildConfig(
   if (report && report !== "json") {
     throw new CrapError(`Invalid report: ${report}. Must be: json`);
   }
-  return assembleConfig(
+  return Config.assemble(
     asString(values.coverage, "./coverage/coverage-final.json"),
     validateEnum(values.format, ["istanbul", "lcov", "v8"] as const, "format"),
     validateThreshold(values.threshold, 30),
