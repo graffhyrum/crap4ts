@@ -152,6 +152,7 @@ test("mutation targets skip dependencies, build output, and tests", () => {
   expect(skipMutationTarget("coverage/lcov.ts")).toBe(true);
   expect(skipMutationTarget("src/index.test.ts")).toBe(true);
   expect(skipMutationTarget("src/index.spec.tsx")).toBe(true);
+  expect(skipMutationTarget("src/tests/pipeline/fixtures.ts")).toBe(true);
 });
 
 async function capture(

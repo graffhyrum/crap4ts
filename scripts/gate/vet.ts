@@ -107,6 +107,7 @@ export function skipMutationTarget(key: string): boolean {
     return true;
   if (key.startsWith("dist/") || key.includes("/dist/")) return true;
   if (key.startsWith("coverage/")) return true;
+  if (key.endsWith("/fixtures.ts")) return true;
   return /\.(test|spec)\.(ts|tsx|mts|cts)$/.test(key);
 }
 
