@@ -1,5 +1,11 @@
 # @graffhyrum/crap4ts
 
+## 2.2.2
+
+### Patch Changes
+
+- e5f1b61: Replace 20 positional `Config` constructor arguments with `ConfigCreateInput` and `Config.assemble`, consolidate pipeline test fixtures, and split `pre-commit.test.ts` and `file-contract.integration.test.ts` by subject.
+
 ## 2.2.1
 
 ### Patch Changes
