@@ -1,10 +1,4 @@
-import {
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "bun:test";
@@ -39,11 +33,11 @@ function envelope(value: unknown) {
 }
 
 describe("isInsideRepo", () => {
-  test("rejects a symlink whose target is outside the repo", () => {
+  test("rejects a symlink whose target is outside the repo", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "crap-root-"));
     const outside = mkdtempSync(path.join(tmpdir(), "crap-out-"));
     const secret = path.join(outside, "secret.ts");
-    writeFileSync(secret, "export const x = 1;\n");
+    await Bun.write(secret, "export const x = 1;\n");
     mkdirSync(root, { recursive: true });
     const link = path.join(root, "link.ts");
     symlinkSync(secret, link);

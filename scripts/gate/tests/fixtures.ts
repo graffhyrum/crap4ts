@@ -1,3 +1,11 @@
+export async function gitWorkTreeAvailable(): Promise<boolean> {
+  const child = Bun.spawn(["git", "rev-parse", "--is-inside-work-tree"], {
+    stdout: "ignore",
+    stderr: "ignore",
+  });
+  return (await child.exited) === 0;
+}
+
 export function clock(times: readonly number[]): () => number {
   let index = 0;
   return () => {

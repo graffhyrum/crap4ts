@@ -1,29 +1,6 @@
 import { test, expect, describe } from "bun:test";
 import { renderTable } from "./table";
 import { FunctionCrap, ProjectSummary } from "../../engine/types";
-
-function fn(
-  name: string,
-  filePath: string,
-  startLine: number,
-  endLine: number,
-  complexity: number,
-  coverage: number | null,
-  crapScore: number,
-  isCrappy: boolean,
-): FunctionCrap {
-  return new FunctionCrap(
-    name,
-    filePath,
-    startLine,
-    endLine,
-    complexity,
-    coverage,
-    crapScore,
-    isCrappy,
-  );
-}
-
 const summary = new ProjectSummary(
   [
     fn("foo", "a.ts", 1, 5, 10, 0, 110, true),
@@ -35,7 +12,6 @@ const summary = new ProjectSummary(
   33.3,
   true,
 );
-
 describe("table reporter", () => {
   test("renders all function names", () => {
     const output = renderTable(summary);
@@ -43,29 +19,24 @@ describe("table reporter", () => {
     expect(output).toContain("bar");
     expect(output).toContain("baz");
   });
-
   test("marks crappy functions", () => {
     const output = renderTable(summary);
     expect(output).toContain("CRAPPY");
     expect(output).toContain("OK");
   });
-
   test("shows N/A for null coverage", () => {
     const output = renderTable(summary);
     expect(output).toContain("N/A");
   });
-
   test("shows flagged project", () => {
     const output = renderTable(summary);
     expect(output).toContain("FLAGGED");
   });
-
   test("shows summary counts", () => {
     const output = renderTable(summary);
     expect(output).toContain("Total: 3 functions");
     expect(output).toContain("Crappy: 1");
   });
-
   test("shows 'Showing X of Y' when filtered", () => {
     const filtered = new ProjectSummary(
       [summary.functions[0]],
@@ -77,7 +48,6 @@ describe("table reporter", () => {
     const output = renderTable(filtered);
     expect(output).toContain("Showing 1 of 3 functions");
   });
-
   test("shows empty message when no functions displayed", () => {
     const empty = new ProjectSummary([], 10, 0, 0, false);
     const output = renderTable(empty);
@@ -85,7 +55,6 @@ describe("table reporter", () => {
     expect(output).toContain("Showing 0 of 10 functions");
     expect(output).toContain("PASS");
   });
-
   test("renders colors, a zero-hit line, full coverage, and null coverage", () => {
     const output = renderTable(
       new ProjectSummary(
@@ -117,3 +86,24 @@ describe("table reporter", () => {
     expect(output).toMatch(/alphabetical {2}a\.ts:1/);
   });
 });
+function fn(
+  name: string,
+  filePath: string,
+  startLine: number,
+  endLine: number,
+  complexity: number,
+  coverage: number | null,
+  crapScore: number,
+  isCrappy: boolean,
+): FunctionCrap {
+  return new FunctionCrap(
+    name,
+    filePath,
+    startLine,
+    endLine,
+    complexity,
+    coverage,
+    crapScore,
+    isCrappy,
+  );
+}

@@ -1,11 +1,10 @@
+import { ruleValidatorArgv } from "./lint";
 import { gateStep, runStep, stepLabel, type Step } from "./run";
-
 const SOURCE_GLOBS = [
   "src/**/*.ts",
   "plugin/**/*.ts",
   "scripts/**/*.ts",
 ] as const;
-
 export const CRAP_ARGV = [
   "bun",
   "src/index.ts",
@@ -17,7 +16,6 @@ export const CRAP_ARGV = [
   "**/*.test.ts",
   "--quiet",
 ] as const;
-
 export const steps: readonly Step[] = [
   gateStep("fmt", ["bun", "fmt"]),
   gateStep("audit", ["bun", "audit"]),
@@ -25,12 +23,26 @@ export const steps: readonly Step[] = [
   gateStep("lint", ["bun", "lint", "--type-aware"]),
   gateStep("test", ["bun", "test", "--coverage"], { AGENT: "1" }),
   gateStep("stepdown-rule", ["stepdown-rule", "analyze", ...SOURCE_GLOBS]),
-  gateStep("rule-validator", ["rule-validator"]),
+  gateStep("rule-validator", ruleValidatorArgv(SOURCE_GLOBS)),
   gateStep("crap4ts", CRAP_ARGV),
   gateStep("deslop-please-ts", ["deslop-please-ts"]),
   gateStep("mutate4ts", mutationArgv()),
 ];
-
+if (import.meta.main) process.exit(await vetCli());
+function mutationArgv(): string[] {
+  const argv = ["mutate4ts"];
+  const files: string[] = [];
+  for (const file of new Bun.Glob("**/*.{ts,tsx,mts,cts}").scanSync({
+    cwd: process.cwd(),
+  })) {
+    const key = file.replaceAll("\\", "/");
+    if (skipMutationTarget(key)) continue;
+    files.push(key);
+  }
+  files.sort();
+  for (const file of files) argv.push("--files", file);
+  return argv;
+}
 export async function vetCli(
   argv: readonly string[] = process.argv.slice(2),
   planned: readonly Step[] = steps,
@@ -46,7 +58,6 @@ export async function vetCli(
   }
   return runVet(planned, flags.quiet);
 }
-
 function parseVetArgs(argv: readonly string[]): {
   readonly help: boolean;
   readonly quiet: boolean;
@@ -58,7 +69,6 @@ function parseVetArgs(argv: readonly string[]): {
     unknown: argv.filter((arg) => arg !== "--quiet" && arg !== "--help"),
   };
 }
-
 function vetUsage(): string {
   return [
     "usage: bun run vet [--quiet] [--help]",
@@ -70,7 +80,6 @@ function vetUsage(): string {
     "  --help    show this message",
   ].join("\n");
 }
-
 export async function runVet(
   planned: readonly Step[] = steps,
   quiet = false,
@@ -85,22 +94,6 @@ export async function runVet(
   }
   return 0;
 }
-
-function mutationArgv(): string[] {
-  const argv = ["mutate4ts"];
-  const files: string[] = [];
-  for (const file of new Bun.Glob("**/*.{ts,tsx,mts,cts}").scanSync({
-    cwd: process.cwd(),
-  })) {
-    const key = file.replaceAll("\\", "/");
-    if (skipMutationTarget(key)) continue;
-    files.push(key);
-  }
-  files.sort();
-  for (const file of files) argv.push("--files", file);
-  return argv;
-}
-
 export function skipMutationTarget(key: string): boolean {
   if (key.endsWith(".d.ts")) return true;
   if (key.startsWith("node_modules/") || key.includes("/node_modules/"))
@@ -110,5 +103,3 @@ export function skipMutationTarget(key: string): boolean {
   if (key.endsWith("/fixtures.ts")) return true;
   return /\.(test|spec)\.(ts|tsx|mts|cts)$/.test(key);
 }
-
-if (import.meta.main) process.exit(await vetCli());

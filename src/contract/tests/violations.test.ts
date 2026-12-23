@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import {
   buildReportRows,
@@ -71,7 +71,7 @@ describe("rename graph", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-rename-dup-key-"));
     try {
       process.chdir(dir);
-      await writeFile("b.ts", "export const x = 1;\n");
+      await Bun.write("b.ts", "export const x = 1;\n");
       await expect(
         applyRenamesInMemory(doc({ "a.ts": 1, "b.ts": 2 }), [
           pair("a.ts", "b.ts"),
@@ -88,7 +88,7 @@ describe("rename graph", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-rename-noop-"));
     try {
       process.chdir(dir);
-      await writeFile("new.ts", "export const x = 1;\n");
+      await Bun.write("new.ts", "export const x = 1;\n");
       const moved = await applyRenamesInMemory(doc({}), [
         pair("old.ts", "new.ts"),
       ]);
@@ -104,8 +104,8 @@ describe("rename graph", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-rename-cycle-"));
     try {
       process.chdir(dir);
-      await writeFile("a.ts", "export const a = 1;\n");
-      await writeFile("b.ts", "export const b = 1;\n");
+      await Bun.write("a.ts", "export const a = 1;\n");
+      await Bun.write("b.ts", "export const b = 1;\n");
       await expect(
         applyRenamesInMemory(doc({ "a.ts": 1, "b.ts": 1 }), [
           pair("a.ts", "b.ts"),
@@ -126,7 +126,7 @@ describe("rename graph", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-rename-bad-"));
     try {
       process.chdir(dir);
-      await writeFile("b.ts", "export const b = 1;\n");
+      await Bun.write("b.ts", "export const b = 1;\n");
       await expect(
         applyRenamesInMemory(doc({ "a.ts": 1, "c.ts": 1 }), [
           pair("a.ts", "b.ts"),

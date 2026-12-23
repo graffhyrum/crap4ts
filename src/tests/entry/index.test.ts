@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "bun:test";
@@ -57,7 +57,7 @@ describe("runCli", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "crap-init-"));
     const previous = process.cwd();
     try {
-      await writeFile(path.join(dir, "package.json"), "{}\n");
+      await Bun.write(path.join(dir, "package.json"), "{}\n");
       process.chdir(dir);
       const stderr = await captureError(async () => {
         expect(await runCli(["bun", "crap4ts", "--init"])).toBe(1);

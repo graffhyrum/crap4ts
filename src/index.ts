@@ -3,7 +3,7 @@ import { isUsageError, parseCli } from "./cli/cli";
 import { runInit } from "./detect/setup/init";
 import { runPipeline } from "./engine/pipeline/pipeline";
 import { CrapError } from "./engine/types";
-
+if (import.meta.main) process.exit(await runCli(process.argv));
 export async function runCli(argv: string[]): Promise<number> {
   try {
     const config = await parseCli(argv);
@@ -26,9 +26,6 @@ export async function runCli(argv: string[]): Promise<number> {
     throw error;
   }
 }
-
-if (import.meta.main) process.exit(await runCli(process.argv));
-
 function isParseArgsError(error: unknown): error is Error {
   return (
     error instanceof Error &&

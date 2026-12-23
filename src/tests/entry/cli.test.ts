@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { test, expect, describe } from "bun:test";
@@ -142,8 +142,8 @@ describe("CLI parsing", () => {
     try {
       const filled = path.join(dir, "paths.txt");
       const empty = path.join(dir, "empty.txt");
-      await writeFile(filled, "src/a.ts\n");
-      await writeFile(empty, "\n");
+      await Bun.write(filled, "src/a.ts\n");
+      await Bun.write(empty, "\n");
       const present = await parseCli([
         "node",
         "crap4ts",

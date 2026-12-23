@@ -8,7 +8,7 @@ import {
   partialStagePaths,
   type PreCommitMetric,
 } from "./hooks";
-import { oxlintArgv } from "./lint";
+import { oxlintArgv, ruleValidatorArgv } from "./lint";
 import {
   childOutput,
   gateStep,
@@ -199,7 +199,7 @@ export function fileScopedSteps(
   planned.push(
     gateStep("oxlint", oxlintArgv(sources)),
     gateStep("stepdown-rule", stepdownArgv(filesFrom, renames)),
-    gateStep("rule-validator", validatorArgv(filesFrom, renames)),
+    gateStep("rule-validator", ruleValidatorArgv(sources)),
   );
   return planned;
 }
@@ -210,13 +210,6 @@ function formatArgv(files: readonly string[]): string[] {
 
 function stepdownArgv(filesFrom: string, renames: readonly string[]): string[] {
   return ["stepdown-rule", "analyze", "--files-from", filesFrom, ...renames];
-}
-
-function validatorArgv(
-  filesFrom: string,
-  renames: readonly string[],
-): string[] {
-  return ["rule-validator", "--files-from", filesFrom, ...renames];
 }
 
 export function sourcePaths(paths: readonly string[]): string[] {

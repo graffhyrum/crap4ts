@@ -8,6 +8,7 @@ import {
   setupHooks,
   type HookSpawn,
 } from "../../setup-hooks";
+import { gitWorkTreeAvailable } from "./fixtures";
 
 test("setupHooks sets core.hooksPath only at the git root", async () => {
   const root = "/repo";
@@ -46,7 +47,23 @@ test("a blank toplevel is not the git root", async () => {
   expect(blank).toEqual([probeCall(process.cwd())]);
 });
 
+test("isRepoRoot is false when rev-parse fails", async () => {
+  const calls: Call[] = [];
+  expect(await isRepoRoot(fake(calls, "/repo", 128), "/repo")).toBe(false);
+  expect(calls).toEqual([probeCall("/repo")]);
+});
+
+test("gitSpawn returns a child process handle", async () => {
+  const child = gitSpawn([process.execPath, "-e", "process.exit(0)"], {
+    cwd: process.cwd(),
+    stdout: "pipe",
+    stderr: "ignore",
+  });
+  expect(await child.exited).toBe(0);
+});
+
 test("setupHooks uses the real git root", async () => {
+  if (!(await gitWorkTreeAvailable())) return;
   expect(await isRepoRoot(gitSpawn, process.cwd())).toBe(true);
   const dir = await mkdtemp(join(tmpdir(), "crap4ts-hooks-"));
   try {

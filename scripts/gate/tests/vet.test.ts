@@ -8,6 +8,8 @@ import {
   stepEnv,
   stepLabel,
 } from "../run";
+import { gitWorkTreeAvailable } from "./fixtures";
+import { RULE_VALIDATOR_OXLINTRC } from "../lint";
 import { CRAP_ARGV, runVet, skipMutationTarget, steps, vetCli } from "../vet";
 
 test("vet runs the ten gates in order", () => {
@@ -31,6 +33,17 @@ test("vet runs the ten gates in order", () => {
   expect(stepEnv(steps[4])).toEqual({ AGENT: "1" });
   expect(stepArgv(steps[5])[0]).toBe("stepdown-rule");
   expect(stepArgv(steps[5])[1]).toBe("analyze");
+  expect(stepArgv(steps[6])).toEqual([
+    "bun",
+    "lint",
+    "--no-script",
+    "--config",
+    RULE_VALIDATOR_OXLINTRC,
+    "--quiet",
+    "src/**/*.ts",
+    "plugin/**/*.ts",
+    "scripts/**/*.ts",
+  ]);
   expect(stepArgv(steps[7])).toEqual([...CRAP_ARGV]);
   expect(CRAP_ARGV[0]).toBe("bun");
   expect(CRAP_ARGV[1]).toBe("src/index.ts");
@@ -121,7 +134,13 @@ test("vet rejects an unknown option and honors --quiet", async () => {
   expect(stderr.includes("vet: bad\n")).toBe(false);
 });
 
+test("gitWorkTreeAvailable is true in this repository", async () => {
+  if (!(await gitWorkTreeAvailable())) return;
+  expect(await gitWorkTreeAvailable()).toBe(true);
+});
+
 test("gate spawn runs a command", async () => {
+  if (!(await gitWorkTreeAvailable())) return;
   const child = bunGateSpawn(["git", "rev-parse", "--is-inside-work-tree"], {
     stdout: "pipe",
     stderr: "pipe",
@@ -133,11 +152,9 @@ test("gate spawn runs a command", async () => {
 test("local binaries resolve inside node_modules", () => {
   expect(resolveArgv([])).toEqual([]);
   expect(resolveArgv(["bun", "fmt"])[0]).toBe("bun");
-  expect(
-    resolveArgv(["rule-validator"])[0]?.endsWith(
-      "/node_modules/.bin/rule-validator",
-    ),
-  ).toBe(true);
+  expect(resolveArgv(["oxlint", "--config", RULE_VALIDATOR_OXLINTRC])[0]).toBe(
+    `${process.cwd()}/node_modules/.bin/oxlint`,
+  );
   expect(resolveArgv(["./tools/fmt"])[0]).toBe("./tools/fmt");
 });
 
