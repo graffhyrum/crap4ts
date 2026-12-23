@@ -62,33 +62,42 @@ function buildConfig(
   if (report && report !== "json") {
     throw new CrapError(`Invalid report: ${report}. Must be: json`);
   }
-  return Config.assemble(
-    asString(values.coverage, "./coverage/coverage-final.json"),
-    validateEnum(values.format, ["istanbul", "lcov", "v8"] as const, "format"),
-    validateThreshold(values.threshold, 30),
-    validateThreshold(values["project-threshold"], 0),
-    validateEnum(values.output, ["table", "json", "html"] as const, "output") ??
-      "table",
-    asStringOrUndef(values["output-file"]),
-    validateEnum(
-      values.sort,
-      ["score", "name", "complexity", "coverage"] as const,
-      "sort",
-    ) ?? "score",
-    values.all === true,
-    values["only-crappy"] === true,
-    asString(values.include, "**/*.{ts,tsx,js,jsx}"),
-    asString(values.exclude, "**/node_modules/**"),
-    positionals,
-    values.init === true,
-    values["no-gitignore"] === true,
-    values.quiet === true,
-    report === "json",
-    asString(values.baseline, DEFAULT_BASELINE_PATH),
-    values["update-baseline"] === true,
-    values.seed === true,
+  return Config.assemble({
+    coveragePath: asString(values.coverage, "./coverage/coverage-final.json"),
+    format: validateEnum(
+      values.format,
+      ["istanbul", "lcov", "v8"] as const,
+      "format",
+    ),
+    threshold: validateThreshold(values.threshold, 30),
+    projectThreshold: validateThreshold(values["project-threshold"], 0),
+    output:
+      validateEnum(
+        values.output,
+        ["table", "json", "html"] as const,
+        "output",
+      ) ?? "table",
+    outputFile: asStringOrUndef(values["output-file"]),
+    sort:
+      validateEnum(
+        values.sort,
+        ["score", "name", "complexity", "coverage"] as const,
+        "sort",
+      ) ?? "score",
+    showAll: values.all === true,
+    onlyCrappyDeprecated: values["only-crappy"] === true,
+    include: asString(values.include, "**/*.{ts,tsx,js,jsx}"),
+    exclude: asString(values.exclude, "**/node_modules/**"),
+    files: positionals,
+    init: values.init === true,
+    skipGitignore: values["no-gitignore"] === true,
+    quiet: values.quiet === true,
+    reportJson: report === "json",
+    baselinePath: asString(values.baseline, DEFAULT_BASELINE_PATH),
+    updateBaseline: values["update-baseline"] === true,
+    seed: values.seed === true,
     targeting,
-  );
+  });
 }
 
 async function buildTargeting(

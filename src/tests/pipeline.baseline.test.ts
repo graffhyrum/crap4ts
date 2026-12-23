@@ -259,28 +259,28 @@ async function seedProjectTree(
 function pipelineConfig(
   patches: ReadonlyArray<readonly [string, unknown]> = [],
 ): Config {
-  let current = Config.assemble(
-    path.resolve("coverage/coverage-final.json"),
-    "istanbul",
-    30,
-    0,
-    "table",
-    undefined,
-    "score",
-    true,
-    false,
-    "**/*.{ts,tsx,js,jsx}",
-    "**/node_modules/**",
-    [],
-    false,
-    true,
-    true,
-    false,
-    ".quality/crap4ts-baseline.json",
-    false,
-    false,
-    FileTargeting.empty(),
-  );
+  let current = Config.assemble({
+    coveragePath: path.resolve("coverage/coverage-final.json"),
+    format: "istanbul",
+    threshold: 30,
+    projectThreshold: 0,
+    output: "table",
+    outputFile: undefined,
+    sort: "score",
+    showAll: true,
+    onlyCrappyDeprecated: false,
+    include: "**/*.{ts,tsx,js,jsx}",
+    exclude: "**/node_modules/**",
+    files: [],
+    init: false,
+    skipGitignore: true,
+    quiet: true,
+    reportJson: false,
+    baselinePath: ".quality/crap4ts-baseline.json",
+    updateBaseline: false,
+    seed: false,
+    targeting: FileTargeting.empty(),
+  });
   for (const [key, value] of patches) current = current.patch(key, value);
   return current;
 }

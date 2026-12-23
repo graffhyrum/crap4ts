@@ -19,28 +19,28 @@ function makeFs(files: Record<string, string>): FileSystem {
 function config(
   patches: ReadonlyArray<readonly [string, unknown]> = [],
 ): Config {
-  let current = Config.assemble(
-    path.resolve("cov.json"),
-    "istanbul",
-    30,
-    5,
-    "json",
-    undefined,
-    "score",
-    true,
-    false,
-    "**/*.ts",
-    "**/node_modules/**",
-    ["src/a.ts"],
-    false,
-    true,
-    false,
-    false,
-    ".quality/crap4ts-baseline.json",
-    false,
-    false,
-    FileTargeting.legacy(["src/a.ts"]),
-  );
+  let current = Config.assemble({
+    coveragePath: path.resolve("cov.json"),
+    format: "istanbul",
+    threshold: 30,
+    projectThreshold: 5,
+    output: "json",
+    outputFile: undefined,
+    sort: "score",
+    showAll: true,
+    onlyCrappyDeprecated: false,
+    include: "**/*.ts",
+    exclude: "**/node_modules/**",
+    files: ["src/a.ts"],
+    init: false,
+    skipGitignore: true,
+    quiet: false,
+    reportJson: false,
+    baselinePath: ".quality/crap4ts-baseline.json",
+    updateBaseline: false,
+    seed: false,
+    targeting: FileTargeting.legacy(["src/a.ts"]),
+  });
   for (const [key, value] of patches) current = current.patch(key, value);
   return current;
 }

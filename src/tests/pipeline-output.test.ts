@@ -227,28 +227,28 @@ function quietRun(threshold: number, projectThreshold: number): Config {
 function config(
   patches: ReadonlyArray<readonly [string, unknown]> = [],
 ): Config {
-  let current = Config.assemble(
-    path.resolve("coverage/coverage-final.json"),
-    "istanbul",
-    30,
-    0,
-    "json",
-    undefined,
-    "score",
-    true,
-    false,
-    "src/**/*.ts",
-    "**/node_modules/**",
-    [],
-    false,
-    true,
-    true,
-    false,
-    ".quality/crap4ts-baseline.json",
-    false,
-    false,
-    FileTargeting.empty(),
-  );
+  let current = Config.assemble({
+    coveragePath: path.resolve("coverage/coverage-final.json"),
+    format: "istanbul",
+    threshold: 30,
+    projectThreshold: 0,
+    output: "json",
+    outputFile: undefined,
+    sort: "score",
+    showAll: true,
+    onlyCrappyDeprecated: false,
+    include: "src/**/*.ts",
+    exclude: "**/node_modules/**",
+    files: [],
+    init: false,
+    skipGitignore: true,
+    quiet: true,
+    reportJson: false,
+    baselinePath: ".quality/crap4ts-baseline.json",
+    updateBaseline: false,
+    seed: false,
+    targeting: FileTargeting.empty(),
+  });
   for (const [key, value] of patches) current = current.patch(key, value);
   return current;
 }
