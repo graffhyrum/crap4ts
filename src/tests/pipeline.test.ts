@@ -2,9 +2,8 @@ import { rmSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import path from "path";
 import type { FileSystem } from "../detect/types";
-import { assembleConfig } from "../engine/config/config-build";
+import { Config } from "../engine/config/config";
 import { FileTargeting } from "../engine/config/targeting";
-import type { Config } from "../engine/config/config";
 import { runPipeline } from "../engine/pipeline/pipeline";
 import { CrapError } from "../engine/types";
 import type { SortField } from "../engine/types";
@@ -20,7 +19,7 @@ function makeFs(files: Record<string, string>): FileSystem {
 function config(
   patches: ReadonlyArray<readonly [string, unknown]> = [],
 ): Config {
-  let current = assembleConfig(
+  let current = Config.assemble(
     path.resolve("cov.json"),
     "istanbul",
     30,

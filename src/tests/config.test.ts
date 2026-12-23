@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { assembleConfig } from "../engine/config/config-build";
+import { Config } from "../engine/config/config";
 import { FileTargeting } from "../engine/config/targeting";
 
 function sample() {
-  return assembleConfig(
+  return Config.assemble(
     "cov.json",
     "lcov",
     30,
@@ -26,6 +26,54 @@ function sample() {
     FileTargeting.empty(),
   );
 }
+
+describe("config assembly", () => {
+  test("stores every constructor field unchanged", () => {
+    const targeting = FileTargeting.flags(["src/a.ts", "src/b.ts"]);
+    const config = Config.assemble(
+      "cov.json",
+      "istanbul",
+      25,
+      3,
+      "json",
+      "out.json",
+      "coverage",
+      true,
+      true,
+      "src/**",
+      "dist/**",
+      ["legacy.ts"],
+      false,
+      true,
+      true,
+      true,
+      "baseline.json",
+      true,
+      true,
+      targeting,
+    );
+    expect(config.coveragePath).toBe("cov.json");
+    expect(config.format).toBe("istanbul");
+    expect(config.threshold).toBe(25);
+    expect(config.projectThreshold).toBe(3);
+    expect(config.output).toBe("json");
+    expect(config.outputFile).toBe("out.json");
+    expect(config.sort).toBe("coverage");
+    expect(config.showAll).toBe(true);
+    expect(config.onlyCrappyDeprecated).toBe(true);
+    expect(config.include).toBe("src/**");
+    expect(config.exclude).toBe("dist/**");
+    expect(config.files).toEqual(["legacy.ts"]);
+    expect(config.init).toBe(false);
+    expect(config.skipGitignore).toBe(true);
+    expect(config.quiet).toBe(true);
+    expect(config.reportJson).toBe(true);
+    expect(config.baselinePath).toBe("baseline.json");
+    expect(config.updateBaseline).toBe(true);
+    expect(config.seed).toBe(true);
+    expect(config.targeting).toBe(targeting);
+  });
+});
 
 describe("config patches", () => {
   test("replaces each stored value", () => {

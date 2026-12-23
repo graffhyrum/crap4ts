@@ -5,8 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
 import { RenamePair } from "../contract/types";
 import type { FileSystem } from "../detect/types";
-import { assembleConfig } from "../engine/config/config-build";
-import type { Config } from "../engine/config/config";
+import { Config } from "../engine/config/config";
 import { FileTargeting } from "../engine/config/targeting";
 import { emitOutputs } from "../engine/pipeline/pipeline-emit";
 import { resolveGlobFiles } from "../engine/pipeline/pipeline-scan";
@@ -228,7 +227,7 @@ function quietRun(threshold: number, projectThreshold: number): Config {
 function config(
   patches: ReadonlyArray<readonly [string, unknown]> = [],
 ): Config {
-  let current = assembleConfig(
+  let current = Config.assemble(
     path.resolve("coverage/coverage-final.json"),
     "istanbul",
     30,

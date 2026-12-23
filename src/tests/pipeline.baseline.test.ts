@@ -3,9 +3,8 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, test } from "bun:test";
 import { runPipeline } from "../engine/pipeline/pipeline";
-import { assembleConfig } from "../engine/config/config-build";
+import { Config } from "../engine/config/config";
 import { FileTargeting } from "../engine/config/targeting";
-import type { Config } from "../engine/config/config";
 import { RenamePair } from "../contract/types";
 import { CrapError } from "../engine/types";
 
@@ -260,7 +259,7 @@ async function seedProjectTree(
 function pipelineConfig(
   patches: ReadonlyArray<readonly [string, unknown]> = [],
 ): Config {
-  let current = assembleConfig(
+  let current = Config.assemble(
     path.resolve("coverage/coverage-final.json"),
     "istanbul",
     30,
