@@ -1,80 +1,47 @@
 import { rmSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import path from "path";
-import type { FileSystem } from "../detect/types";
-import { Config } from "../engine/config/config";
-import { FileTargeting } from "../engine/config/targeting";
-import { runPipeline } from "../engine/pipeline/pipeline";
-import { CrapError } from "../engine/types";
-import type { SortField } from "../engine/types";
-
-function makeFs(files: Record<string, string>): FileSystem {
-  return {
-    exists: async (p) => Object.hasOwn(files, p),
-    readText: async (p) => files[p] ?? null,
-    realPath: async (p) => p,
-  };
-}
-
-function config(
-  patches: ReadonlyArray<readonly [string, unknown]> = [],
-): Config {
-  let current = Config.assemble({
-    coveragePath: path.resolve("cov.json"),
-    format: "istanbul",
-    threshold: 30,
-    projectThreshold: 5,
-    output: "json",
-    outputFile: undefined,
-    sort: "score",
-    showAll: true,
-    onlyCrappyDeprecated: false,
-    include: "**/*.ts",
-    exclude: "**/node_modules/**",
-    files: ["src/a.ts"],
-    init: false,
-    skipGitignore: true,
-    quiet: false,
-    reportJson: false,
-    baselinePath: ".quality/crap4ts-baseline.json",
-    updateBaseline: false,
-    seed: false,
-    targeting: FileTargeting.legacy(["src/a.ts"]),
-  });
-  for (const [key, value] of patches) current = current.patch(key, value);
-  return current;
-}
+import { runPipeline } from "../../engine/pipeline/pipeline";
+import { CrapError } from "../../engine/types";
+import type { SortField } from "../../engine/types";
+import { FileTargeting } from "../../engine/config/targeting";
+import {
+  captureStdout,
+  captureWarn,
+  makeMemoryFs,
+  pipelineConfig,
+} from "./fixtures";
 
 describe("runPipeline filesystem", () => {
+  test("memory fs resolves paths unchanged", async () => {
+    const fs = makeMemoryFs({});
+    expect(await fs.exists("/missing")).toBe(false);
+    expect(await fs.readText("/missing")).toBeNull();
+    expect(await fs.realPath("/any")).toBe("/any");
+  });
+
   test("reads explicit sources and coverage from the injected filesystem", async () => {
     const sourcePath = path.resolve("src/a.ts");
     const covPath = path.resolve("cov.json");
-    const logs: string[] = [];
-    const log = console.log;
-    console.log = (...args: unknown[]) => {
-      logs.push(args.map(String).join(" "));
-    };
-    try {
+    const logs = await captureStdout(async () => {
       const code = await runPipeline(
-        config(),
-        makeFs({
+        pipelineConfig([], "injected-fs"),
+        makeMemoryFs({
           [sourcePath]: "function fromFake() { return 1; }\n",
           [covPath]: "{}",
         }),
       );
       expect(code).toBe(0);
-      expect(logs.join("\n")).toContain("fromFake");
-    } finally {
-      console.log = log;
-    }
+    });
+    expect(logs.join("\n")).toContain("fromFake");
   });
 
   test("missing coverage throws CrapError", async () => {
     const sourcePath = path.resolve("src/a.ts");
     await expect(
       runPipeline(
-        config(),
-        makeFs({ [sourcePath]: "function fromFake() { return 1; }\n" }),
+        pipelineConfig([], "injected-fs"),
+        makeMemoryFs({ [sourcePath]: "function fromFake() { return 1; }\n" }),
       ),
     ).rejects.toThrow(CrapError);
   });
@@ -83,7 +50,7 @@ describe("runPipeline filesystem", () => {
     const sourcePath = path.resolve("src/a.ts");
     const covPath = path.resolve("cov.json");
     await expect(
-      runPipeline(config(), {
+      runPipeline(pipelineConfig([], "injected-fs"), {
         exists: async () => true,
         readText: async (file) => (file === covPath ? "{}" : null),
         realPath: async (file) => file,
@@ -95,7 +62,7 @@ describe("runPipeline filesystem", () => {
     const sourcePath = path.resolve("src/a.ts");
     const covPath = path.resolve("cov.json");
     await expect(
-      runPipeline(config(), {
+      runPipeline(pipelineConfig([], "injected-fs"), {
         exists: async () => true,
         readText: async (file) =>
           file === sourcePath ? "function fromFake() { return 1; }\n" : null,
@@ -109,11 +76,14 @@ describe("runPipeline filesystem", () => {
     const covPath = path.resolve("cov.json");
     await expect(
       runPipeline(
-        config([
-          ["seed", true],
-          ["targeting", FileTargeting.flags(["src/config.ts"])],
-        ]),
-        makeFs({
+        pipelineConfig(
+          [
+            ["seed", true],
+            ["targeting", FileTargeting.flags(["src/config.ts"])],
+          ],
+          "injected-fs",
+        ),
+        makeMemoryFs({
           [sourcePath]: "export const n = 1;\n",
           [covPath]: "{}",
         }),
@@ -124,30 +94,23 @@ describe("runPipeline filesystem", () => {
   test("report json is emitted for a scanned project", async () => {
     const sourcePath = path.resolve("src/a.ts");
     const covPath = path.resolve("cov.json");
-    const logs: string[] = [];
-    const log = console.log;
-    console.log = (message?: unknown) => {
-      logs.push(String(message));
-    };
-    try {
+    const logs = await captureStdout(async () => {
       const code = await runPipeline(
-        config([["reportJson", true]]),
-        makeFs({
+        pipelineConfig([["reportJson", true]], "injected-fs"),
+        makeMemoryFs({
           [sourcePath]: "function fromFake() { return 1; }\n",
           [covPath]: "{}",
         }),
       );
       expect(code).toBe(0);
-      expect(logs[0]).toContain('"schema":"ts-quality/quality-report/v1"');
-    } finally {
-      console.log = log;
-    }
+    });
+    expect(logs[0]).toContain('"schema":"ts-quality/quality-report/v1"');
   });
 
   test("a missing scoped path yields exit 0 with no analyzed files", async () => {
     const code = await runPipeline(
-      config([["files", ["src/pipeline.ts"]]]),
-      makeFs({}),
+      pipelineConfig([["files", ["src/pipeline.ts"]]], "injected-fs"),
+      makeMemoryFs({}),
     );
     expect(code).toBe(0);
   });
@@ -155,43 +118,44 @@ describe("runPipeline filesystem", () => {
   test("--only-crappy prints the deprecation warning", async () => {
     const sourcePath = path.resolve("src/a.ts");
     const covPath = path.resolve("cov.json");
-    const warnings: string[] = [];
-    const warn = console.warn;
-    console.warn = (message?: unknown) => {
-      warnings.push(String(message));
-    };
-    try {
-      const code = await runPipeline(
-        config([
-          ["onlyCrappyDeprecated", true],
-          ["output", "json"],
-        ]),
-        makeFs({
-          [sourcePath]: "function fromFake() { return 1; }\n",
-          [covPath]: "{}",
-        }),
+    const fs = makeMemoryFs({
+      [sourcePath]: "function fromFake() { return 1; }\n",
+      [covPath]: "{}",
+    });
+    let code = 0;
+    const warnings = await captureWarn(async () => {
+      code = await runPipeline(
+        pipelineConfig(
+          [
+            ["onlyCrappyDeprecated", true],
+            ["output", "json"],
+          ],
+          "injected-fs",
+        ),
+        fs,
       );
-      expect(code).toBe(0);
-      expect(warnings[0]).toBe(
-        "--only-crappy is deprecated (now the default). Use --all to show all functions.",
-      );
-    } finally {
-      console.warn = warn;
-    }
+    });
+    expect(code).toBe(0);
+    expect(warnings[0]).toBe(
+      "--only-crappy is deprecated (now the default). Use --all to show all functions.",
+    );
   });
 
   test("an empty file list scans the include glob", async () => {
     const sourcePath = path.resolve("src/detect/fs.ts");
     const covPath = path.resolve("cov.json");
     const code = await runPipeline(
-      config([
-        ["files", []],
-        ["include", "src/detect/fs.ts"],
-        ["exclude", "**/does-not-match/**"],
-        ["output", "table"],
-        ["showAll", true],
-      ]),
-      makeFs({
+      pipelineConfig(
+        [
+          ["files", []],
+          ["include", "src/detect/fs.ts"],
+          ["exclude", "**/does-not-match/**"],
+          ["output", "table"],
+          ["showAll", true],
+        ],
+        "injected-fs",
+      ),
+      makeMemoryFs({
         [sourcePath]: "export function covered() { return 1; }\n",
         [covPath]: "{}",
       }),
@@ -205,23 +169,19 @@ describe("runPipeline filesystem", () => {
     const source =
       "function zzz() { if (x) return 1; return 2; }\nfunction aaa() { return 1; }\n";
     const names = async (sort: SortField) => {
-      const logs: string[] = [];
-      const log = console.log;
-      console.log = (message?: unknown) => {
-        logs.push(String(message));
-      };
-      try {
+      const logs = await captureStdout(async () => {
         await runPipeline(
-          config([
-            ["sort", sort],
-            ["output", "json"],
-            ["showAll", true],
-          ]),
-          makeFs({ [sourcePath]: source, [covPath]: "{}" }),
+          pipelineConfig(
+            [
+              ["sort", sort],
+              ["output", "json"],
+              ["showAll", true],
+            ],
+            "injected-fs",
+          ),
+          makeMemoryFs({ [sourcePath]: source, [covPath]: "{}" }),
         );
-      } finally {
-        console.log = log;
-      }
+      });
       const parsed = JSON.parse(logs.join("\n")) as {
         functions: Array<{ name: string }>;
       };
@@ -238,23 +198,19 @@ describe("runPipeline filesystem", () => {
     const covPath = path.resolve("cov.json");
     const source =
       "function zzz() { if (x) return 1; return 2; }\nfunction aaa() { return 1; }\n";
-    const logs: string[] = [];
-    const log = console.log;
-    console.log = (message?: unknown) => {
-      logs.push(String(message));
-    };
-    try {
+    const logs = await captureStdout(async () => {
       await runPipeline(
-        config([
-          ["output", "json"],
-          ["showAll", false],
-          ["threshold", 1],
-        ]),
-        makeFs({ [sourcePath]: source, [covPath]: "{}" }),
+        pipelineConfig(
+          [
+            ["output", "json"],
+            ["showAll", false],
+            ["threshold", 1],
+          ],
+          "injected-fs",
+        ),
+        makeMemoryFs({ [sourcePath]: source, [covPath]: "{}" }),
       );
-    } finally {
-      console.log = log;
-    }
+    });
     const parsed = JSON.parse(logs.join("\n")) as {
       functions: Array<{ isCrappy: boolean }>;
     };
@@ -268,12 +224,15 @@ describe("runPipeline filesystem", () => {
     const dest = path.resolve("crap-report-test.html");
     try {
       const code = await runPipeline(
-        config([
-          ["output", "html"],
-          ["outputFile", dest],
-          ["showAll", true],
-        ]),
-        makeFs({
+        pipelineConfig(
+          [
+            ["output", "html"],
+            ["outputFile", dest],
+            ["showAll", true],
+          ],
+          "injected-fs",
+        ),
+        makeMemoryFs({
           [sourcePath]: "function fromFake() { return 1; }\n",
           [covPath]: "{}",
         }),
