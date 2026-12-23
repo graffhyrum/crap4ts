@@ -2,7 +2,7 @@ import type { CoverageFormat, OutputFormat, SortField } from "../types";
 import { asBoolean, asNumber, asString } from "./config-coerce";
 import { FileTargeting } from "./targeting";
 
-export type ConfigValues = {
+export type ConfigCreateInput = {
   coveragePath: string;
   format: CoverageFormat | undefined;
   threshold: number;
@@ -25,53 +25,13 @@ export type ConfigValues = {
   targeting: FileTargeting;
 };
 
+type ConfigValues = ConfigCreateInput;
+
 export class Config {
   readonly #values: ConfigValues;
 
-  static assemble(
-    coveragePath: string,
-    format: CoverageFormat | undefined,
-    threshold: number,
-    projectThreshold: number,
-    output: OutputFormat,
-    outputFile: string | undefined,
-    sort: SortField,
-    showAll: boolean,
-    onlyCrappyDeprecated: boolean,
-    include: string,
-    exclude: string,
-    files: string[],
-    init: boolean,
-    skipGitignore: boolean,
-    quiet: boolean,
-    reportJson: boolean,
-    baselinePath: string,
-    updateBaseline: boolean,
-    seed: boolean,
-    targeting: FileTargeting,
-  ): Config {
-    return new Config({
-      coveragePath,
-      format,
-      threshold,
-      projectThreshold,
-      output,
-      outputFile,
-      sort,
-      showAll,
-      onlyCrappyDeprecated,
-      include,
-      exclude,
-      files,
-      init,
-      skipGitignore,
-      quiet,
-      reportJson,
-      baselinePath,
-      updateBaseline,
-      seed,
-      targeting,
-    });
+  static assemble(input: ConfigCreateInput): Config {
+    return new Config(input);
   }
 
   private constructor(values: ConfigValues) {

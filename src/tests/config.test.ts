@@ -3,55 +3,55 @@ import { Config } from "../engine/config/config";
 import { FileTargeting } from "../engine/config/targeting";
 
 function sample() {
-  return Config.assemble(
-    "cov.json",
-    "lcov",
-    30,
-    0,
-    "table",
-    undefined,
-    "score",
-    false,
-    false,
-    "**/*.ts",
-    "**/node_modules/**",
-    [],
-    false,
-    false,
-    false,
-    false,
-    ".quality/crap4ts-baseline.json",
-    false,
-    false,
-    FileTargeting.empty(),
-  );
+  return Config.assemble({
+    coveragePath: "cov.json",
+    format: "lcov",
+    threshold: 30,
+    projectThreshold: 0,
+    output: "table",
+    outputFile: undefined,
+    sort: "score",
+    showAll: false,
+    onlyCrappyDeprecated: false,
+    include: "**/*.ts",
+    exclude: "**/node_modules/**",
+    files: [],
+    init: false,
+    skipGitignore: false,
+    quiet: false,
+    reportJson: false,
+    baselinePath: ".quality/crap4ts-baseline.json",
+    updateBaseline: false,
+    seed: false,
+    targeting: FileTargeting.empty(),
+  });
 }
 
 describe("config assembly", () => {
   test("stores every constructor field unchanged", () => {
     const targeting = FileTargeting.flags(["src/a.ts", "src/b.ts"]);
-    const config = Config.assemble(
-      "cov.json",
-      "istanbul",
-      25,
-      3,
-      "json",
-      "out.json",
-      "coverage",
-      true,
-      false,
-      "src/**",
-      "dist/**",
-      ["legacy.ts"],
-      false,
-      true,
-      true,
-      false,
-      "baseline.json",
-      true,
-      false,
+    const config = Config.assemble({
+      coveragePath: "cov.json",
+      format: "istanbul",
+      threshold: 25,
+      projectThreshold: 3,
+      output: "json",
+      outputFile: "out.json",
+      sort: "coverage",
+      showAll: true,
+      onlyCrappyDeprecated: false,
+      include: "src/**",
+      exclude: "dist/**",
+      files: ["legacy.ts"],
+      init: false,
+      skipGitignore: true,
+      quiet: true,
+      reportJson: false,
+      baselinePath: "baseline.json",
+      updateBaseline: true,
+      seed: false,
       targeting,
-    );
+    });
     expect(config.coveragePath).toBe("cov.json");
     expect(config.format).toBe("istanbul");
     expect(config.threshold).toBe(25);
