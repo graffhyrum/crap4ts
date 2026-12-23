@@ -39,17 +39,17 @@ describe("config assembly", () => {
       outputFile: "out.json",
       sort: "coverage",
       showAll: true,
-      onlyCrappyDeprecated: true,
+      onlyCrappyDeprecated: false,
       include: "src/**",
       exclude: "dist/**",
       files: ["legacy.ts"],
       init: false,
       skipGitignore: true,
       quiet: true,
-      reportJson: true,
+      reportJson: false,
       baselinePath: "baseline.json",
       updateBaseline: true,
-      seed: true,
+      seed: false,
       targeting,
     });
     expect(config.coveragePath).toBe("cov.json");
@@ -60,17 +60,17 @@ describe("config assembly", () => {
     expect(config.outputFile).toBe("out.json");
     expect(config.sort).toBe("coverage");
     expect(config.showAll).toBe(true);
-    expect(config.onlyCrappyDeprecated).toBe(true);
+    expect(config.onlyCrappyDeprecated).toBe(false);
     expect(config.include).toBe("src/**");
     expect(config.exclude).toBe("dist/**");
     expect(config.files).toEqual(["legacy.ts"]);
     expect(config.init).toBe(false);
     expect(config.skipGitignore).toBe(true);
     expect(config.quiet).toBe(true);
-    expect(config.reportJson).toBe(true);
+    expect(config.reportJson).toBe(false);
     expect(config.baselinePath).toBe("baseline.json");
     expect(config.updateBaseline).toBe(true);
-    expect(config.seed).toBe(true);
+    expect(config.seed).toBe(false);
     expect(config.targeting).toBe(targeting);
   });
 });
@@ -87,17 +87,17 @@ describe("config patches", () => {
       .patch("outputFile", "out.html")
       .patch("sort", "name")
       .patch("showAll", true)
-      .patch("onlyCrappyDeprecated", true)
+      .patch("onlyCrappyDeprecated", false)
       .patch("include", "src/**/*.ts")
       .patch("exclude", "dist/**")
       .patch("files", ["src/a.ts"])
       .patch("init", true)
       .patch("skipGitignore", true)
       .patch("quiet", true)
-      .patch("reportJson", true)
+      .patch("reportJson", false)
       .patch("baselinePath", "base.json")
       .patch("updateBaseline", true)
-      .patch("seed", true)
+      .patch("seed", false)
       .patch("targeting", targeting);
     expect(config.coveragePath).toBe("other.json");
     expect(config.format).toBe("v8");
@@ -107,17 +107,17 @@ describe("config patches", () => {
     expect(config.outputFile).toBe("out.html");
     expect(config.sort).toBe("name");
     expect(config.showAll).toBe(true);
-    expect(config.onlyCrappyDeprecated).toBe(true);
+    expect(config.onlyCrappyDeprecated).toBe(false);
     expect(config.include).toBe("src/**/*.ts");
     expect(config.exclude).toBe("dist/**");
     expect(config.files).toEqual(["src/a.ts"]);
     expect(config.init).toBe(true);
     expect(config.skipGitignore).toBe(true);
     expect(config.quiet).toBe(true);
-    expect(config.reportJson).toBe(true);
+    expect(config.reportJson).toBe(false);
     expect(config.baselinePath).toBe("base.json");
     expect(config.updateBaseline).toBe(true);
-    expect(config.seed).toBe(true);
+    expect(config.seed).toBe(false);
     expect(config.targeting).toBe(targeting);
     expect(targeting.filesFlags).toEqual(["src/a.ts"]);
     expect(targeting.filesFromPaths).toEqual([]);
